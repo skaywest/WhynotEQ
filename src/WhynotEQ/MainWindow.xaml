@@ -151,6 +151,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="PresetNameBox" Grid.Column="0" Margin="0,0,6,0"
                                              VerticalContentAlignment="Center" ToolTip="Preset name"/>
@@ -159,7 +161,9 @@
                                               Foreground="#EAF4FF"/>
                                     <Button Grid.Column="2" Content="Save" Click="SavePresetButton_Click" Margin="0,0,6,0"/>
                                     <Button Grid.Column="3" Content="Load" Click="LoadPresetButton_Click" Margin="0,0,6,0"/>
-                                    <Button Grid.Column="4" Content="Delete" Click="DeletePresetButton_Click" Margin="0"/>
+                                    <Button Grid.Column="4" Content="Delete" Click="DeletePresetButton_Click" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="5" Content="Import" Click="ImportPresetButton_Click" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="6" Content="Export" Click="ExportPresetButton_Click" Margin="0"/>
                                 </Grid>
                             </StackPanel>
                         </Expander>
