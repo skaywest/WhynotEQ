@@ -46,7 +46,7 @@ public sealed class ConfigFileManagerTests
         using var folder = new TemporaryDirectory();
         string main = Path.Combine(folder.Path, "config.txt");
         string include = Path.Combine(folder.Path, "WhynotEQ.txt");
-        const string originalMain = "Preamp: -1 dB\nInclude: WhynotEQ.txt\n";
+        const string originalMain = "Preamp: -1 dB\n";
         const string originalInclude = "# existing settings\n";
         File.WriteAllText(main, originalMain);
         File.WriteAllText(include, originalInclude);
