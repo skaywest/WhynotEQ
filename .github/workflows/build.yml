@@ -38,6 +38,12 @@ jobs:
       - name: Run native DSP tests
         run: ctest --test-dir .\\build\\native -C Release --output-on-failure
 
+      - name: Configure Windows WASAPI diagnostics
+        run: cmake -S .\\native\\WhynotEQ.AudioEngine -B .\\build\\audio-engine -A x64
+
+      - name: Build Windows WASAPI diagnostics
+        run: cmake --build .\\build\\audio-engine --config Release
+
       - name: Run automated tests
         run: dotnet test ./tests/WhynotEQ.Tests/WhynotEQ.Tests.csproj -c Release
 
