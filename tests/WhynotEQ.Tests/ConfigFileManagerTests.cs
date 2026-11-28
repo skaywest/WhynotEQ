@@ -37,6 +37,7 @@ public sealed class ConfigFileManagerTests
 
         Assert.Equal(1, CountIncludeLines(File.ReadAllText(main)));
         Assert.Equal("# second\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
+        Assert.Contains("no WhynotEQ.txt existed", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt.whynoteq-original-backup")));
         Assert.Single(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*"));
     }
 
