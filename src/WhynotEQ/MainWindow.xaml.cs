@@ -15,6 +15,15 @@ public partial class MainWindow : Window
     private double _preamp;
     private bool _bypassed;
     private bool _applyingPreset;
+    private readonly ParametricFilter[] _parametricFilters =
+    [
+        new() { Frequency = 80 },
+        new() { Frequency = 250 },
+        new() { Frequency = 1000 },
+        new() { Frequency = 4000 },
+        new() { Frequency = 10000 }
+    ];
+    private readonly List<(CheckBox Enabled, TextBox Frequency, TextBox Gain, TextBox Q)> _parametricControls = [];
     private readonly string _settingsPath = Path.Combine(AppContext.BaseDirectory, "WhynotEQ.settings.json");
 
     public MainWindow()
@@ -23,6 +32,7 @@ public partial class MainWindow : Window
         ConfigPathBox.Text = FindEqualizerApoConfigDirectory() ?? string.Empty;
         BuildBandControls();
         LoadSettings();
+        BuildParametricControls();
         UpdateModeLabel();
     }
 
@@ -98,6 +108,79 @@ public partial class MainWindow : Window
 
     private static string FormatGain(double value) =>
         $"{(value > 0 ? "+" : string.Empty)}{value.ToString("0.0", CultureInfo.InvariantCulture)} dB";
+
+    private void BuildParametricControls()
+    {
+        ParametricPanel.Children.Clear();
+        _parametricControls.Clear();
+
+        for (int i = 0; i < _parametricFilters.Length; i++)
+        {
+            int index = i;
+            ParametricFilter filter = _parametricFilters[i];
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var enabled = new CheckBox
+            {
+                Content = $"PEQ {i + 1}",
+                IsChecked = filter.Enabled,
+                Foreground = (Brush)FindResource("TextBrush"),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(enabled, 0);
+            row.Children.Add(enabled);
+
+            TextBox frequency = CreateParametricTextBox(filter.Frequency);
+            TextBox gain = CreateParametricTextBox(filter.Gain);
+            TextBox q = CreateParametricTextBox(filter.Q);
+            Grid.SetColumn(frequency, 1);
+            Grid.SetColumn(gain, 2);
+            Grid.SetColumn(q, 3);
+            row.Children.Add(frequency);
+            row.Children.Add(gain);
+            row.Children.Add(q);
+
+            _parametricControls.Add((enabled, frequency, gain, q));
+            ParametricPanel.Children.Add(row);
+        }
+    }
+
+    private static TextBox CreateParametricTextBox(double value) => new()
+    {
+        Text = value.ToString("0.##", CultureInfo.InvariantCulture),
+        Margin = new Thickness(4, 0, 4, 0),
+        Padding = new Thickness(6, 4, 6, 4),
+        MinWidth = 60,
+        HorizontalContentAlignment = HorizontalAlignment.Center
+    };
+
+    private void ReadParametricControls()
+    {
+        for (int i = 0; i < _parametricControls.Count; i++)
+        {
+            var controls = _parametricControls[i];
+            if (!double.TryParse(controls.Frequency.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double frequency) ||
+                !double.TryParse(controls.Gain.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain) ||
+                !double.TryParse(controls.Q.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double q))
+                throw new InvalidOperationException($"PEQ {i + 1}: enter valid numbers using a dot as the decimal separator.");
+
+            if (frequency < 20 || frequency > 20000)
+                throw new InvalidOperationException($"PEQ {i + 1}: frequency must be between 20 and 20000 Hz.");
+            if (gain < -12 || gain > 12)
+                throw new InvalidOperationException($"PEQ {i + 1}: gain must be between -12 and +12 dB.");
+            if (q < 0.1 || q > 10)
+                throw new InvalidOperationException($"PEQ {i + 1}: Q must be between 0.1 and 10.");
+
+            _parametricFilters[i].Enabled = controls.Enabled.IsChecked == true;
+            _parametricFilters[i].Frequency = frequency;
+            _parametricFilters[i].Gain = gain;
+            _parametricFilters[i].Q = q;
+        }
+    }
 
     private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -180,6 +263,10 @@ public partial class MainWindow : Window
                     File.Copy(includePath, includeBackupPath, overwrite: false);
             }
 
+            // Validate PEQ values before touching any configuration files.
+            if (!bypass)
+                ReadParametricControls();
+
             // Write our dedicated include first. If this fails, the user's main config is untouched.
             string generated = BuildEqualizerConfig(bypass);
             string includeTempPath = includePath + ".tmp";
@@ -243,6 +330,16 @@ public partial class MainWindow : Window
             builder.Append(_gains[i].ToString("0.0", CultureInfo.InvariantCulture));
         }
         builder.AppendLine();
+
+        int filterNumber = 1;
+        foreach (ParametricFilter filter in _parametricFilters.Where(item => item.Enabled))
+        {
+            builder.AppendLine(
+                $"Filter {filterNumber++}: ON PK Fc {filter.Frequency.ToString("0.##", CultureInfo.InvariantCulture)} Hz " +
+                $"Gain {filter.Gain.ToString("0.##", CultureInfo.InvariantCulture)} dB " +
+                $"Q {filter.Q.ToString("0.##", CultureInfo.InvariantCulture)}");
+        }
+
         return builder.ToString();
     }
 
@@ -272,9 +369,19 @@ public partial class MainWindow : Window
             _preamp = Math.Clamp(settings.Preamp, -12, 12);
             PreampSlider.Value = _preamp;
             _bypassed = settings.Bypassed;
-            if (settings.Gains.Length == _gains.Length)
+            if (settings.Gains is { Length: 10 })
                 for (int i = 0; i < _gains.Length; i++)
                     _gains[i] = Math.Clamp(settings.Gains[i], -12, 12);
+            if (settings.ParametricFilters is { Length: 5 })
+            {
+                for (int i = 0; i < _parametricFilters.Length; i++)
+                {
+                    _parametricFilters[i].Enabled = settings.ParametricFilters[i].Enabled;
+                    _parametricFilters[i].Frequency = Math.Clamp(settings.ParametricFilters[i].Frequency, 20, 20000);
+                    _parametricFilters[i].Gain = Math.Clamp(settings.ParametricFilters[i].Gain, -12, 12);
+                    _parametricFilters[i].Q = Math.Clamp(settings.ParametricFilters[i].Q, 0.1, 10);
+                }
+            }
             BuildBandControls();
         }
         catch
@@ -290,6 +397,7 @@ public partial class MainWindow : Window
             ConfigDirectory = ConfigPathBox.Text.Trim(),
             Preamp = _preamp,
             Gains = _gains.ToArray(),
+            ParametricFilters = _parametricFilters,
             Bypassed = _bypassed
         };
         File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
@@ -297,8 +405,21 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        try { SaveSettings(); } catch { /* Portable settings are best-effort if the folder is read-only. */ }
+        try
+        {
+            ReadParametricControls();
+            SaveSettings();
+        }
+        catch { /* Portable settings are best-effort if the folder is read-only or fields are invalid. */ }
         base.OnClosed(e);
+    }
+
+    private sealed class ParametricFilter
+    {
+        public bool Enabled { get; set; }
+        public double Frequency { get; set; } = 1000;
+        public double Gain { get; set; }
+        public double Q { get; set; } = 1;
     }
 
     private sealed class AppSettings
@@ -306,6 +427,7 @@ public partial class MainWindow : Window
         public string ConfigDirectory { get; set; } = string.Empty;
         public double Preamp { get; set; }
         public double[] Gains { get; set; } = new double[10];
+        public ParametricFilter[] ParametricFilters { get; set; } = [];
         public bool Bypassed { get; set; }
     }
 }
