@@ -894,7 +894,7 @@ public partial class MainWindow : Window
     }
 
     internal static bool HasIncludeDirective(string configText, string includeLine) =>
-        configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+        configText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase));
 
     internal static string GetConfigurationScopeNotice(string configText)
