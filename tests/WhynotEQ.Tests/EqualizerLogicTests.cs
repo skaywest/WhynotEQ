@@ -130,6 +130,16 @@ public sealed class EqualizerLogicTests
     }
 
     [Fact]
+    public void ScopeNoticeWarnsWhenOtherIncludeFilesMayChangeScope()
+    {
+        string config = "Device: all\\nChannel: all\\nStage: post-mix\\nInclude: presets\\\\headphones.txt\\n";
+
+        string notice = MainWindow.GetConfigurationScopeNotice(config);
+
+        Assert.Contains("does not parse nested include files", notice);
+    }
+
+    [Fact]
     public void ScopeNoticeIsEmptyForGlobalScopes()
     {
         string config = "Device: all\nChannel: all\n# Stage: pre-mix\n";
