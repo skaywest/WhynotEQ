@@ -177,7 +177,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="StatusText" Text="Ready. Equalizer APO is required for system-wide processing."
+            <TextBlock x:Name="StatusText" Text="Legacy prototype — audio apply is disabled during native engine migration."
                        Foreground="#8FA8C2" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="BypassButton" Content="Bypass" Click="BypassButton_Click"/>
