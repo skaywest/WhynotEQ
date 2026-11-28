@@ -867,7 +867,7 @@ public partial class MainWindow : Window
         string? stageScope = null;
         bool hasOtherInclude = false;
 
-        foreach (string rawLine in configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string rawLine in configText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             string line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith('#'))
