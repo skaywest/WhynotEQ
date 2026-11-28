@@ -41,7 +41,7 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Ellipse x:Name="ModeDot" Width="9" Height="9" Fill="#42B7FF" Margin="0,0,9,0"/>
-                <TextBlock x:Name="ModeText" Text="PROCESSING READY" Foreground="#8FA8C2" FontSize="11" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ModeText" Text="APP READY" Foreground="#8FA8C2" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
