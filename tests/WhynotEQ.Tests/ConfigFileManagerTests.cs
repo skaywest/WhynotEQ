@@ -1,3 +1,4 @@
+using System.Text;
 using Xunit;
 
 namespace WhynotEQ.Tests;
@@ -91,6 +92,42 @@ public sealed class ConfigFileManagerTests
 
         Assert.Equal(originalMain, File.ReadAllText(main));
         Assert.Equal(originalInclude, File.ReadAllText(include));
+    }
+
+    [Fact]
+    public void ApplyPreservesUtf8BomAndOriginalBytes()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        byte[] original = new UTF8Encoding(true).GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes("Device: all\r\nPreamp: -2 dB\r\n"))
+            .ToArray();
+        File.WriteAllBytes(main, original);
+
+        ConfigFileManager.Apply(folder.Path, "# generated\n");
+
+        byte[] updated = File.ReadAllBytes(main);
+        Assert.True(updated.AsSpan(0, original.Length).SequenceEqual(original));
+        Assert.Equal(original, File.ReadAllBytes(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*").Single()));
+        Assert.Contains("Include: WhynotEQ.txt", Encoding.UTF8.GetString(updated));
+    }
+
+    [Fact]
+    public void ApplyPreservesUtf16LittleEndianBomAndOriginalBytes()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        byte[] original = new UnicodeEncoding(false, true).GetPreamble()
+            .Concat(new UnicodeEncoding(false, false).GetBytes("Device: all\r\nPreamp: -2 dB\r\n"))
+            .ToArray();
+        File.WriteAllBytes(main, original);
+
+        ConfigFileManager.Apply(folder.Path, "# generated\n");
+
+        byte[] updated = File.ReadAllBytes(main);
+        Assert.True(updated.AsSpan(0, original.Length).SequenceEqual(original));
+        Assert.Equal(original, File.ReadAllBytes(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*").Single()));
+        Assert.Contains("Include: WhynotEQ.txt", File.ReadAllText(main));
     }
 
     private static int CountIncludeLines(string text) =>
