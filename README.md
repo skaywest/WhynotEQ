@@ -57,7 +57,7 @@ The native DSP library and its test target build successfully in CI on the recor
 ## References
 
 - [FxSound application and DSP source](https://github.com/fxsound2/fxsound-app)
-- [FxSound virtual audio driver source](https://github.com/fxsound2/fxsound-driver)
+- [FxSound virtual audio driver source](https://github.com/fxsound2/fxsound-driver) (architecture reference only; its repository declares AGPL-3.0 and includes a Microsoft Limited Public License file)
 - [Microsoft: Virtual Audio Devices](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/virtual-audio-devices)
 - [Microsoft: WASAPI](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi)
 - [Microsoft: SysVAD audio driver sample](https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad)
