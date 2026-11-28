@@ -158,15 +158,19 @@ public partial class MainWindow : Window
         HorizontalContentAlignment = HorizontalAlignment.Center
     };
 
+    private static bool TryParseNumber(string text, out double value) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+        double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+
     private void ReadParametricControls()
     {
         for (int i = 0; i < _parametricControls.Count; i++)
         {
             var controls = _parametricControls[i];
-            if (!double.TryParse(controls.Frequency.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double frequency) ||
-                !double.TryParse(controls.Gain.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain) ||
-                !double.TryParse(controls.Q.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double q))
-                throw new InvalidOperationException($"PEQ {i + 1}: enter valid numbers using a dot as the decimal separator.");
+            if (!TryParseNumber(controls.Frequency.Text, out double frequency) ||
+                !TryParseNumber(controls.Gain.Text, out double gain) ||
+                !TryParseNumber(controls.Q.Text, out double q))
+                throw new InvalidOperationException($"PEQ {i + 1}: enter valid numbers. A dot or comma decimal separator is accepted according to Windows regional settings.");
 
             if (frequency < 20 || frequency > 20000)
                 throw new InvalidOperationException($"PEQ {i + 1}: frequency must be between 20 and 20000 Hz.");
