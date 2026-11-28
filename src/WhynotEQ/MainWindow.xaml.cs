@@ -546,7 +546,8 @@ public partial class MainWindow : Window
         if (stream.Length > MaxPresetFileSizeBytes)
             throw new InvalidDataException($"Preset files cannot exceed {MaxPresetFileSizeBytes / 1024} KiB.");
 
-        return JsonSerializer.Deserialize<CustomPreset>(stream);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return JsonSerializer.Deserialize<CustomPreset>(reader.ReadToEnd());
     }
 
     internal static void ValidateCustomPreset(CustomPreset preset)
