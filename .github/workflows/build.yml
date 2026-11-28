@@ -27,6 +27,15 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Configure native DSP tests
+        run: cmake -S .\\native\\WhynotEQ.Dsp -B .\\build\\native -A x64
+
+      - name: Build native DSP tests
+        run: cmake --build .\\build\\native --config Release
+
+      - name: Run native DSP tests
+        run: ctest --test-dir .\\build\\native -C Release --output-on-failure
+
       - name: Run automated tests
         run: dotnet test ./tests/WhynotEQ.Tests/WhynotEQ.Tests.csproj -c Release
 
