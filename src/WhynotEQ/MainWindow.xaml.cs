@@ -536,13 +536,17 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Select a saved preset first.");
 
             CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
-            if (preset is null || preset.Gains is not { Length: 10 })
+            if (preset is null)
                 throw new InvalidOperationException("This preset file is invalid or incomplete.");
 
-            _preamp = ClampFinite(preset.Preamp, -12, 12, 0);
+            // Validate the entire file before changing any live controls or model values.
+            // A damaged preset must never be partially loaded or silently clamped.
+            ValidateCustomPreset(preset);
+
+            _preamp = preset.Preamp;
             PreampSlider.Value = _preamp;
             for (int i = 0; i < _gains.Length; i++)
-                _gains[i] = ClampFinite(preset.Gains[i], -12, 12, 0);
+                _gains[i] = preset.Gains[i];
 
             if (preset.ParametricFilters is { Length: 5 })
             {
@@ -552,9 +556,9 @@ public partial class MainWindow : Window
                     if (saved is null)
                         continue;
                     _parametricFilters[i].Enabled = saved.Enabled;
-                    _parametricFilters[i].Frequency = ClampFinite(saved.Frequency, 20, 20000, _parametricFilters[i].Frequency);
-                    _parametricFilters[i].Gain = ClampFinite(saved.Gain, -12, 12, 0);
-                    _parametricFilters[i].Q = ClampFinite(saved.Q, 0.1, 10, 1);
+                    _parametricFilters[i].Frequency = saved.Frequency;
+                    _parametricFilters[i].Gain = saved.Gain;
+                    _parametricFilters[i].Q = saved.Q;
                 }
             }
 
