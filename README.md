@@ -10,7 +10,7 @@ A lightweight, portable Windows system equalizer with a custom blue interface.
 
 WhynotEQ uses **Equalizer APO** as its system audio processing layer. Equalizer APO is installed separately and must be enabled for the intended playback device using its Configurator. WhynotEQ does not create a virtual output device.
 
-The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: WhynotEQ.txt` line to Equalizer APO's `config.txt`. It creates a timestamped backup of `config.txt` before making that change and does not replace the user's existing filter configuration.
+The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: WhynotEQ.txt` line to the end of Equalizer APO's `config.txt`. It creates a timestamped backup of `config.txt` before making that change and does not replace the user's existing filter configuration. Because Equalizer APO's `Device:`, `Channel:`, and `Stage:` directives affect following lines, the app warns when the final active scope in `config.txt` may limit where WhynotEQ is applied. Check that scope if the EQ does not affect the intended playback device or channels.
 
 ## Features in the prototype
 
