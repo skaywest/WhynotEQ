@@ -861,8 +861,9 @@ public partial class MainWindow : Window
         if (!double.IsFinite(frequency) || frequency <= 0 ||
             !double.IsFinite(sampleRate) || sampleRate <= 0 || frequency >= sampleRate / 2)
             throw new ArgumentOutOfRangeException(nameof(frequency));
-        if (filter is null || !double.IsFinite(filter.Frequency) || filter.Frequency <= 0 ||
-            !double.IsFinite(filter.Gain) || !double.IsFinite(filter.Q) || filter.Q <= 0)
+        if (filter is null || !double.IsFinite(filter.Frequency) || filter.Frequency <= 0 || filter.Frequency >= sampleRate / 2 ||
+            !double.IsFinite(filter.Gain) || filter.Gain < -12 || filter.Gain > 12 ||
+            !double.IsFinite(filter.Q) || filter.Q < 0.1 || filter.Q > 10)
             throw new ArgumentException("Invalid peaking filter.", nameof(filter));
         if (!filter.Enabled || Math.Abs(filter.Gain) < 0.0001)
             return 0;
