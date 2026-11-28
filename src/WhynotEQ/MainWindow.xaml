@@ -37,7 +37,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="WhynotEQ" FontSize="31" FontWeight="Bold" Foreground="#55B9FF"/>
-                <TextBlock Text="PORTABLE SYSTEM EQUALIZER" FontSize="11" Foreground="#8FA8C2" Margin="2,3,0,0" CharacterSpacing="180"/>
+                <TextBlock Text="PORTABLE SYSTEM EQUALIZER" FontSize="11" Foreground="#8FA8C2" Margin="2,3,0,0"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Ellipse x:Name="ModeDot" Width="9" Height="9" Fill="#42B7FF" Margin="0,0,9,0"/>
