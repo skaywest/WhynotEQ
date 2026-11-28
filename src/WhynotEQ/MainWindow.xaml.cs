@@ -296,11 +296,15 @@ public partial class MainWindow : Window
 
             _bypassed = bypass;
             UpdateModeLabel();
-            SaveSettings();
-            StatusText.Text = bypass
+            string? settingsWarning = null;
+            try { SaveSettings(); }
+            catch (Exception settingsException) { settingsWarning = $" Settings were applied, but preferences could not be saved: {settingsException.Message}"; }
+            StatusText.Text = (bypass
                 ? "WhynotEQ bypassed. The system audio device remains unchanged."
-                : "Settings applied. Equalizer APO must be enabled for this playback device.";
-            StatusText.Foreground = (Brush)FindResource("AccentBrush");
+                : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning;
+            StatusText.Foreground = settingsWarning is null
+                ? (Brush)FindResource("AccentBrush")
+                : Brushes.Orange;
         }
         catch (UnauthorizedAccessException)
         {
@@ -383,6 +387,8 @@ public partial class MainWindow : Window
                 }
             }
             BuildBandControls();
+            if (_gains.Any(value => Math.Abs(value) > 0.05))
+                PresetCombo.SelectedIndex = -1;
         }
         catch
         {
@@ -400,7 +406,9 @@ public partial class MainWindow : Window
             ParametricFilters = _parametricFilters,
             Bypassed = _bypassed
         };
-        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+        string tempPath = _settingsPath + ".tmp";
+        File.WriteAllText(tempPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+        File.Move(tempPath, _settingsPath, overwrite: true);
     }
 
     protected override void OnClosed(EventArgs e)
