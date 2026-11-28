@@ -102,6 +102,7 @@ public partial class MainWindow : Window
                 value.Text = FormatGain(_gains[index]);
                 if (!_applyingPreset && PresetCombo is not null && PresetCombo.SelectedIndex >= 0)
                     PresetCombo.SelectedIndex = -1;
+                RenderResponseGraph();
             };
 
             BandPanel.Children.Add(row);
@@ -150,8 +151,15 @@ public partial class MainWindow : Window
             row.Children.Add(q);
 
             _parametricControls.Add((enabled, frequency, gain, q));
+            frequency.TextChanged += (_, _) => RenderResponseGraph();
+            gain.TextChanged += (_, _) => RenderResponseGraph();
+            q.TextChanged += (_, _) => RenderResponseGraph();
+            enabled.Checked += (_, _) => RenderResponseGraph();
+            enabled.Unchecked += (_, _) => RenderResponseGraph();
             ParametricPanel.Children.Add(row);
         }
+
+        RenderResponseGraph();
     }
 
     private static TextBox CreateParametricTextBox(double value) => new()
@@ -189,6 +197,182 @@ public partial class MainWindow : Window
             _parametricFilters[i].Gain = gain;
             _parametricFilters[i].Q = q;
         }
+    }
+
+    private void ResponseCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderResponseGraph();
+
+    private void RenderResponseGraph()
+    {
+        if (ResponseCanvas is null || BandPanel is null)
+            return;
+
+        double width = ResponseCanvas.ActualWidth;
+        double height = ResponseCanvas.ActualHeight;
+        if (width < 120 || height < 80)
+            return;
+
+        // Keep the preview synchronized with valid PEQ edits. Invalid in-progress text
+        // leaves the last valid preview intact and is still rejected by Apply.
+        var previewFilters = new List<ParametricFilter>();
+        bool validFilters = _parametricControls.Count == _parametricFilters.Length;
+        foreach (var controls in _parametricControls)
+        {
+            if (!TryParseNumber(controls.Frequency.Text, out double fc) ||
+                !TryParseNumber(controls.Gain.Text, out double gain) ||
+                !TryParseNumber(controls.Q.Text, out double q) ||
+                !double.IsFinite(fc) || fc < 20 || fc > 20000 ||
+                !double.IsFinite(gain) || gain < -12 || gain > 12 ||
+                !double.IsFinite(q) || q < 0.1 || q > 10)
+            {
+                validFilters = false;
+                break;
+            }
+
+            previewFilters.Add(new ParametricFilter
+            {
+                Enabled = controls.Enabled.IsChecked == true,
+                Frequency = fc,
+                Gain = gain,
+                Q = q
+            });
+        }
+
+        if (!validFilters)
+            previewFilters = _parametricFilters.Select(filter => new ParametricFilter
+            {
+                Enabled = filter.Enabled,
+                Frequency = filter.Frequency,
+                Gain = filter.Gain,
+                Q = filter.Q
+            }).ToList();
+
+        ResponseCanvas.Children.Clear();
+        const double left = 38;
+        const double right = 8;
+        const double top = 8;
+        const double bottom = 22;
+        const double minDb = -24;
+        const double maxDb = 18;
+        double plotWidth = width - left - right;
+        double plotHeight = height - top - bottom;
+        if (plotWidth <= 0 || plotHeight <= 0)
+            return;
+
+        double X(double frequency) =>
+            left + Math.Log10(Math.Clamp(frequency, 20, 20000) / 20.0) /
+            Math.Log10(20000.0 / 20.0) * plotWidth;
+        double Y(double db) =>
+            top + (maxDb - Math.Clamp(db, minDb, maxDb)) / (maxDb - minDb) * plotHeight;
+
+        foreach (double db in new[] { -24.0, -12.0, 0.0, 12.0, 18.0 })
+        {
+            var line = new System.Windows.Shapes.Line
+            {
+                X1 = left, X2 = width - right, Y1 = Y(db), Y2 = Y(db),
+                Stroke = new SolidColorBrush(Color.FromRgb(39, 61, 84)),
+                StrokeThickness = db == 0 ? 1.2 : 0.7
+            };
+            ResponseCanvas.Children.Add(line);
+            var label = new TextBlock
+            {
+                Text = db.ToString("0", CultureInfo.InvariantCulture),
+                Foreground = new SolidColorBrush(Color.FromRgb(143, 168, 194)),
+                FontSize = 9
+            };
+            Canvas.SetLeft(label, 1);
+            Canvas.SetTop(label, Y(db) - 7);
+            ResponseCanvas.Children.Add(label);
+        }
+
+        foreach (double frequency in new[] { 20.0, 100.0, 1000.0, 10000.0, 20000.0 })
+        {
+            double x = X(frequency);
+            ResponseCanvas.Children.Add(new System.Windows.Shapes.Line
+            {
+                X1 = x, X2 = x, Y1 = top, Y2 = height - bottom,
+                Stroke = new SolidColorBrush(Color.FromRgb(29, 47, 66)),
+                StrokeThickness = 0.7
+            });
+            var label = new TextBlock
+            {
+                Text = frequency >= 1000
+                    ? $"{frequency / 1000:0.#}k"
+                    : frequency.ToString("0", CultureInfo.InvariantCulture),
+                Foreground = new SolidColorBrush(Color.FromRgb(143, 168, 194)),
+                FontSize = 9
+            };
+            Canvas.SetLeft(label, Math.Clamp(x - 10, left - 2, width - right - 22));
+            Canvas.SetTop(label, height - bottom + 5);
+            ResponseCanvas.Children.Add(label);
+        }
+
+        double GraphicGain(double frequency)
+        {
+            double logFrequency = Math.Log10(frequency);
+            if (frequency <= Frequencies[0]) return _gains[0];
+            if (frequency >= Frequencies[^1]) return _gains[^1];
+
+            for (int i = 0; i < Frequencies.Length - 1; i++)
+            {
+                if (frequency < Frequencies[i] || frequency > Frequencies[i + 1])
+                    continue;
+                double start = Math.Log10(Frequencies[i]);
+                double end = Math.Log10(Frequencies[i + 1]);
+                double amount = (logFrequency - start) / (end - start);
+                return _gains[i] + (_gains[i + 1] - _gains[i]) * amount;
+            }
+            return 0;
+        }
+
+        double PeakingGain(ParametricFilter filter, double frequency)
+        {
+            if (!filter.Enabled || Math.Abs(filter.Gain) < 0.0001)
+                return 0;
+
+            const double sampleRate = 48000;
+            double a = Math.Pow(10, filter.Gain / 40.0);
+            double omega = 2 * Math.PI * filter.Frequency / sampleRate;
+            double alpha = Math.Sin(omega) / (2 * filter.Q);
+            double cos = Math.Cos(omega);
+            double b0 = 1 + alpha * a;
+            double b1 = -2 * cos;
+            double b2 = 1 - alpha * a;
+            double a0 = 1 + alpha / a;
+            double a1 = -2 * cos;
+            double a2 = 1 - alpha / a;
+            double w = 2 * Math.PI * frequency / sampleRate;
+            double cos1 = Math.Cos(w);
+            double sin1 = Math.Sin(w);
+            double cos2 = Math.Cos(2 * w);
+            double sin2 = Math.Sin(2 * w);
+            double numeratorReal = b0 + b1 * cos1 + b2 * cos2;
+            double numeratorImag = -b1 * sin1 - b2 * sin2;
+            double denominatorReal = a0 + a1 * cos1 + a2 * cos2;
+            double denominatorImag = -a1 * sin1 - a2 * sin2;
+            double numerator = Math.Sqrt(numeratorReal * numeratorReal + numeratorImag * numeratorImag);
+            double denominator = Math.Sqrt(denominatorReal * denominatorReal + denominatorImag * denominatorImag);
+            return denominator > 0 && numerator > 0
+                ? 20 * Math.Log10(numerator / denominator)
+                : 0;
+        }
+
+        var curve = new System.Windows.Shapes.Polyline
+        {
+            Stroke = new SolidColorBrush(Color.FromRgb(66, 183, 255)),
+            StrokeThickness = 2,
+            SnapsToDevicePixels = true
+        };
+        const int samples = 240;
+        for (int i = 0; i < samples; i++)
+        {
+            double fraction = i / (double)(samples - 1);
+            double frequency = 20 * Math.Pow(20000.0 / 20.0, fraction);
+            double db = _preamp + GraphicGain(frequency);
+            foreach (ParametricFilter filter in previewFilters)
+                db += PeakingGain(filter, frequency);
+            curve.Points.Add(new Point(X(frequency), Y(db)));
+        }
+        ResponseCanvas.Children.Add(curve);
     }
 
     private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -388,6 +572,7 @@ public partial class MainWindow : Window
         _preamp = Math.Round(e.NewValue, 1);
         if (PreampValue is not null)
             PreampValue.Text = FormatGain(_preamp);
+        RenderResponseGraph();
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
