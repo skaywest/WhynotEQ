@@ -106,6 +106,9 @@ public partial class MainWindow : Window
         }
     }
 
+    private static double ClampFinite(double value, double minimum, double maximum, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, minimum, maximum) : fallback;
+
     private static string FormatGain(double value) =>
         $"{(value > 0 ? "+" : string.Empty)}{value.ToString("0.0", CultureInfo.InvariantCulture)} dB";
 
@@ -384,20 +387,24 @@ public partial class MainWindow : Window
 
             if (!string.IsNullOrWhiteSpace(settings.ConfigDirectory))
                 ConfigPathBox.Text = settings.ConfigDirectory;
-            _preamp = Math.Clamp(settings.Preamp, -12, 12);
+            _preamp = ClampFinite(settings.Preamp, -12, 12, 0);
             PreampSlider.Value = _preamp;
             _bypassed = settings.Bypassed;
             if (settings.Gains is { Length: 10 })
                 for (int i = 0; i < _gains.Length; i++)
-                    _gains[i] = Math.Clamp(settings.Gains[i], -12, 12);
+                    _gains[i] = ClampFinite(settings.Gains[i], -12, 12, 0);
             if (settings.ParametricFilters is { Length: 5 })
             {
                 for (int i = 0; i < _parametricFilters.Length; i++)
                 {
-                    _parametricFilters[i].Enabled = settings.ParametricFilters[i].Enabled;
-                    _parametricFilters[i].Frequency = Math.Clamp(settings.ParametricFilters[i].Frequency, 20, 20000);
-                    _parametricFilters[i].Gain = Math.Clamp(settings.ParametricFilters[i].Gain, -12, 12);
-                    _parametricFilters[i].Q = Math.Clamp(settings.ParametricFilters[i].Q, 0.1, 10);
+                    ParametricFilter? savedFilter = settings.ParametricFilters[i];
+                    if (savedFilter is null)
+                        continue;
+
+                    _parametricFilters[i].Enabled = savedFilter.Enabled;
+                    _parametricFilters[i].Frequency = ClampFinite(savedFilter.Frequency, 20, 20000, _parametricFilters[i].Frequency);
+                    _parametricFilters[i].Gain = ClampFinite(savedFilter.Gain, -12, 12, 0);
+                    _parametricFilters[i].Q = ClampFinite(savedFilter.Q, 0.1, 10, 1);
                 }
             }
             BuildBandControls();
