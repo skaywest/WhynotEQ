@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Controls.Primitives;
 
 namespace WhynotEQ;
 
@@ -106,15 +105,19 @@ public partial class MainWindow : Window
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
     {
-        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Description = "Select Equalizer APO config folder (the folder containing config.txt)",
-            UseDescriptionForTitle = true,
-            SelectedPath = Directory.Exists(ConfigPathBox.Text) ? ConfigPathBox.Text : Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
+            Title = "Select Equalizer APO config.txt",
+            Filter = "Equalizer APO config (config.txt)|config.txt|Text files (*.txt)|*.txt",
+            FileName = "config.txt",
+            CheckFileExists = true,
+            InitialDirectory = Directory.Exists(ConfigPathBox.Text)
+                ? ConfigPathBox.Text
+                : Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
         };
 
-        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            ConfigPathBox.Text = dialog.SelectedPath;
+        if (dialog.ShowDialog() == true)
+            ConfigPathBox.Text = Path.GetDirectoryName(dialog.FileName) ?? string.Empty;
     }
 
     private void ApplyButton_Click(object sender, RoutedEventArgs e) => ApplyConfiguration(bypass: false);
