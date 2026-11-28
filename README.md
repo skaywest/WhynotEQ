@@ -23,7 +23,7 @@ The native DSP core has been added and its Windows CI build/tests have passed on
 ## Audio routing
 
 1. Windows applications send shared-mode playback audio to the WhynotEQ virtual endpoint.
-2. The virtual driver exposes the stream to the user-mode audio engine.
+2. The user-mode engine captures the virtual render endpoint through WASAPI loopback.
 3. The engine captures buffers, converts only supported formats as needed, and runs the DSP.
 4. The engine renders the processed stream to the selected physical output using WASAPI.
 5. The user can bypass DSP without changing the selected physical output.
@@ -46,7 +46,7 @@ The current `src/WhynotEQ` WPF application contains the visual EQ, preset manage
 
 ## Important trade-offs
 
-A virtual-endpoint design is more independent of the physical audio driver's APO registration, but it introduces a driver installation and an always-running user-mode audio transport while processing is enabled. The user must select WhynotEQ as the Windows playback device (or explicitly enable a supported automatic default-device switch). The engine must remain running to forward sound. A crash or shutdown can interrupt playback, so recovery and clear status are release blockers.
+A virtual-endpoint design is more independent of the physical audio driver's APO registration, but it introduces a driver installation and an always-running user-mode audio transport while processing is enabled. The user must select WhynotEQ as the Windows playback device (or explicitly enable a supported automatic default-device switch). The user-mode engine must remain running to forward sound while WhynotEQ is selected as the Windows output; it is not a Windows service and runs only while processing is enabled. A crash or shutdown can interrupt playback, so recovery and clear status are release blockers.
 
 The driver will require WDK-based development, package validation and appropriate signing for normal installation. Test-signing mode is not an acceptable end-user deployment strategy.
 
