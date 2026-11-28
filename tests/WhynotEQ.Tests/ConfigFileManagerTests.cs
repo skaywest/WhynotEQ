@@ -11,8 +11,8 @@ public sealed class ConfigFileManagerTests
         using var folder = new TemporaryDirectory();
         string main = Path.Combine(folder.Path, "config.txt");
         string temp = Path.Combine(folder.Path, "config.txt.whynoteq.tmp");
-        byte[] original = Encoding.UTF8.GetBytes("Device: all\\n");
-        byte[] externalEdit = Encoding.UTF8.GetBytes("Device: Headphones\\n# edited while applying\\n");
+        byte[] original = Encoding.UTF8.GetBytes("Device: all\n");
+        byte[] externalEdit = Encoding.UTF8.GetBytes("Device: Headphones\n# edited while applying\n");
         File.WriteAllBytes(main, externalEdit);
         File.WriteAllText(temp, "replacement");
 
