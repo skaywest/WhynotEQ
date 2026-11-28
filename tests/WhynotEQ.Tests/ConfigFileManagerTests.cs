@@ -180,11 +180,11 @@ public sealed class ConfigFileManagerTests
             _ => throw new ArgumentOutOfRangeException(nameof(encodingName))
         };
         byte[] original = encoding.GetPreamble()
-            .Concat(contentEncoding.GetBytes("Device: all\\r\\nPreamp: -2 dB\\r\\n"))
+            .Concat(contentEncoding.GetBytes("Device: all\r\nPreamp: -2 dB\r\n"))
             .ToArray();
         File.WriteAllBytes(main, original);
 
-        ConfigFileManager.Apply(folder.Path, "# generated\\n");
+        ConfigFileManager.Apply(folder.Path, "# generated\n");
 
         byte[] updated = File.ReadAllBytes(main);
         Assert.True(updated.AsSpan(0, original.Length).SequenceEqual(original));
