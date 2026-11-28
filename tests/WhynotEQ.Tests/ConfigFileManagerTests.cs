@@ -157,6 +157,42 @@ public sealed class ConfigFileManagerTests
         Assert.Contains("Include: WhynotEQ.txt", File.ReadAllText(main));
     }
 
+    [Theory]
+    [InlineData("utf16be")]
+    [InlineData("utf32le")]
+    [InlineData("utf32be")]
+    public void ApplyPreservesOtherSupportedUnicodeBomEncodings(string encodingName)
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        Encoding encoding = encodingName switch
+        {
+            "utf16be" => new UnicodeEncoding(true, true),
+            "utf32le" => new UTF32Encoding(false, true),
+            "utf32be" => new UTF32Encoding(true, true),
+            _ => throw new ArgumentOutOfRangeException(nameof(encodingName))
+        };
+        Encoding contentEncoding = encodingName switch
+        {
+            "utf16be" => new UnicodeEncoding(true, false),
+            "utf32le" => new UTF32Encoding(false, false),
+            "utf32be" => new UTF32Encoding(true, false),
+            _ => throw new ArgumentOutOfRangeException(nameof(encodingName))
+        };
+        byte[] original = encoding.GetPreamble()
+            .Concat(contentEncoding.GetBytes("Device: all\\r\\nPreamp: -2 dB\\r\\n"))
+            .ToArray();
+        File.WriteAllBytes(main, original);
+
+        ConfigFileManager.Apply(folder.Path, "# generated\\n");
+
+        byte[] updated = File.ReadAllBytes(main);
+        Assert.True(updated.AsSpan(0, original.Length).SequenceEqual(original));
+        Assert.Equal(original, File.ReadAllBytes(
+            Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*").Single()));
+        Assert.Contains("Include: WhynotEQ.txt", File.ReadAllText(main, contentEncoding));
+    }
+
     [Fact]
     public void ApplyBacksUpAUserCreatedIncludeAfterTheNoOriginalMarkerWasWritten()
     {
