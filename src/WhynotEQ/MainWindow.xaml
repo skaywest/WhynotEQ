@@ -105,6 +105,17 @@
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
+                        <Border Background="#0A1422" BorderBrush="#29435E" BorderThickness="1"
+                                CornerRadius="8" Padding="10" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="ESTIMATED FREQUENCY RESPONSE" Foreground="#8FA8C2"
+                                           FontSize="10" FontWeight="SemiBold" Margin="2,0,0,8"/>
+                                <Canvas x:Name="ResponseCanvas" Height="176" Background="#0A1422"
+                                        SizeChanged="ResponseCanvas_SizeChanged"/>
+                                <TextBlock Text="Approximate combined Graphic EQ + PEQ + preamp response; actual APO/device response may differ."
+                                           Foreground="#7189A3" FontSize="10" TextWrapping="Wrap" Margin="2,7,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <StackPanel x:Name="BandPanel"/>
                         <Expander Header="PARAMETRIC EQ — 5 PEAKING FILTERS" Foreground="#55B9FF"
                                   Background="#0E1928" BorderBrush="#29435E" BorderThickness="1"
