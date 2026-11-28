@@ -15,7 +15,7 @@ WhynotEQ will use a custom Windows virtual playback endpoint, a user-mode audio 
 ## Signal flow
 
 1. Windows shared-mode applications render to the WhynotEQ virtual playback endpoint.
-2. The virtual audio driver makes the playback stream available to the user-mode engine.
+2. The engine opens a WASAPI loopback-capture client on the WhynotEQ virtual render endpoint and receives the rendered shared-mode stream.
 3. The engine captures the stream and validates the negotiated format.
 4. Audio is converted to the DSP's supported float format only when necessary.
 5. The DSP processes bounded buffers using precomputed filter coefficients and immutable parameter snapshots.
@@ -45,7 +45,7 @@ The virtual endpoint requires a WDK-based driver package and a properly signed d
 
 The driver should expose only the formats and channel layouts actually supported by the end-to-end engine. Start with a conservative PCM format matrix; expand only after hardware testing. The kernel component must not contain the DSP engine, preset logic, network access, telemetry or application policy.
 
-Installation must be explicit and reversible. It must not modify unrelated OEM audio INF files, replace physical audio drivers, create scheduled tasks, or install an always-on Windows service. The user-mode audio engine runs only while WhynotEQ processing is enabled.
+Installation must be explicit and reversible. It must not modify unrelated OEM audio INF files, replace physical audio drivers, create scheduled tasks, or install an always-on Windows service. The user-mode audio engine runs only while WhynotEQ processing is enabled; it is not a Windows service or scheduled task. Closing/stopping the engine means the virtual endpoint can no longer forward audio, so the app must clearly show this state and provide a safe way to switch back to the physical output.
 
 ## DSP pipeline
 
