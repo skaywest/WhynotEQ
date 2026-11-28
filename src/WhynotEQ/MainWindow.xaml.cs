@@ -177,6 +177,9 @@ public partial class MainWindow : Window
 
     private void ReadParametricControls()
     {
+        if (_parametricControls.Count != _parametricFilters.Length)
+            throw new InvalidOperationException("The parametric EQ controls are not initialized correctly.");
+
         var parsed = new ParametricFilter[_parametricControls.Count];
         for (int i = 0; i < _parametricControls.Count; i++)
         {
@@ -423,35 +426,44 @@ public partial class MainWindow : Window
         if (!Directory.Exists(_presetsDirectory))
             return;
 
-        var presets = new List<(string Name, string Path)>();
-        foreach (string path in Directory.GetFiles(_presetsDirectory, "*.json"))
+        try
         {
-            try
+            var presets = new List<(string Name, string Path)>();
+            foreach (string path in Directory.GetFiles(_presetsDirectory, "*.json"))
             {
-                CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
-                if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name))
-                    presets.Add((preset.Name.Trim(), path));
-            }
-            catch
-            {
-                // Ignore damaged preset files without blocking the rest of the library.
-            }
-        }
-
-        foreach (var preset in presets.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
-            SavedPresetCombo.Items.Add(new ComboBoxItem { Content = preset.Name, Tag = preset.Path });
-
-        if (!string.IsNullOrWhiteSpace(selectName))
-        {
-            foreach (ComboBoxItem item in SavedPresetCombo.Items)
-            {
-                if (string.Equals(item.Content?.ToString(), selectName, StringComparison.OrdinalIgnoreCase))
+                try
                 {
-                    SavedPresetCombo.SelectedItem = item;
-                    PresetNameBox.Text = selectName;
-                    break;
+                    CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name))
+                        presets.Add((preset.Name.Trim(), path));
+                }
+                catch
+                {
+                    // Ignore damaged preset files without blocking the rest of the library.
                 }
             }
+
+            foreach (var preset in presets.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+                SavedPresetCombo.Items.Add(new ComboBoxItem { Content = preset.Name, Tag = preset.Path });
+
+            if (!string.IsNullOrWhiteSpace(selectName))
+            {
+                foreach (ComboBoxItem item in SavedPresetCombo.Items)
+                {
+                    if (string.Equals(item.Content?.ToString(), selectName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SavedPresetCombo.SelectedItem = item;
+                        PresetNameBox.Text = selectName;
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // A read-only or temporarily unavailable Presets folder must not prevent app startup.
+            StatusText.Text = $"Could not read the portable Presets folder: {ex.Message}";
+            StatusText.Foreground = Brushes.Orange;
         }
     }
 
