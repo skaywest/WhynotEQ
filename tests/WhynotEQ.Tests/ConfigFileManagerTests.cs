@@ -81,8 +81,8 @@ public sealed class ConfigFileManagerTests
         using var folder = new TemporaryDirectory();
         string main = Path.Combine(folder.Path, "config.txt");
         string include = Path.Combine(folder.Path, "WhynotEQ.txt");
-        const string originalMain = "Device: all\\n";
-        const string originalInclude = "# user-owned include\\n";
+        const string originalMain = "Device: all\n";
+        const string originalInclude = "# user-owned include\n";
         File.WriteAllText(main, originalMain);
         File.WriteAllText(include, originalInclude);
         Directory.CreateDirectory(include + ".whynoteq-original-backup");
