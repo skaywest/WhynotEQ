@@ -24,6 +24,10 @@ The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: Why
 - Remembers the selected APO config folder, graphic EQ values, parametric filter settings, preamp and bypass state in `WhynotEQ.settings.json` beside the executable.
 - No virtual audio endpoint, custom kernel driver, game injection, overlay, input hook, Windows service, or scheduled task.
 
+## Automated checks
+
+The Windows CI runs the automated test suite before publishing the portable package. Tests cover custom preset validation and JSON round-trips, graphic EQ interpolation, peaking-filter response math, generated Equalizer APO commands, bypass output, include-line detection, and configuration-scope warnings. Passing CI confirms the tested logic and Windows build; it does not replace listening and latency checks on the target PC.
+
 ## Requirements
 
 - Windows 10/11 x64.
