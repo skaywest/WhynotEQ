@@ -172,12 +172,12 @@ public partial class MainWindow : Window
                 !TryParseNumber(controls.Q.Text, out double q))
                 throw new InvalidOperationException($"PEQ {i + 1}: enter valid numbers. A dot or comma decimal separator is accepted according to Windows regional settings.");
 
-            if (frequency < 20 || frequency > 20000)
-                throw new InvalidOperationException($"PEQ {i + 1}: frequency must be between 20 and 20000 Hz.");
-            if (gain < -12 || gain > 12)
-                throw new InvalidOperationException($"PEQ {i + 1}: gain must be between -12 and +12 dB.");
-            if (q < 0.1 || q > 10)
-                throw new InvalidOperationException($"PEQ {i + 1}: Q must be between 0.1 and 10.");
+            if (!double.IsFinite(frequency) || frequency < 20 || frequency > 20000)
+                throw new InvalidOperationException($"PEQ {i + 1}: frequency must be a finite number between 20 and 20000 Hz.");
+            if (!double.IsFinite(gain) || gain < -12 || gain > 12)
+                throw new InvalidOperationException($"PEQ {i + 1}: gain must be a finite number between -12 and +12 dB.");
+            if (!double.IsFinite(q) || q < 0.1 || q > 10)
+                throw new InvalidOperationException($"PEQ {i + 1}: Q must be a finite number between 0.1 and 10.");
 
             _parametricFilters[i].Enabled = controls.Enabled.IsChecked == true;
             _parametricFilters[i].Frequency = frequency;
