@@ -75,7 +75,7 @@ public sealed class ConfigFileManagerTests
     }
 
     private static int CountIncludeLines(string text) =>
-        text.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+        text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Count(line => line.Trim().Equals("Include: WhynotEQ.txt", StringComparison.OrdinalIgnoreCase));
 
     private sealed class TemporaryDirectory : IDisposable
