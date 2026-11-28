@@ -33,7 +33,7 @@ The first prototype will prioritize shared-mode PCM playback. The virtual driver
 ## Development milestones
 
 1. **DSP core:** native C++ biquad engine, 10-band graphic EQ, preamp, five parametric filters and deterministic tests.
-2. **Audio-engine prototype:** WASAPI capture/render loop with explicit endpoint selection, format negotiation, bounded buffers, drift handling, underrun/overrun reporting and clean shutdown.
+2. **Audio-engine prototype:** a Windows-only WASAPI diagnostic target now lists render endpoints and probes loopback packet delivery. Next, build the continuous capture/DSP/render loop with explicit endpoint selection, format negotiation, bounded buffers, drift handling, underrun/overrun reporting and clean shutdown.
 3. **Virtual endpoint:** WDK-based virtual audio driver package, device enumeration, supported formats, installation/uninstallation and rollback.
 4. **End-to-end routing:** Windows default output → WhynotEQ virtual endpoint → DSP → physical output, with bypass and recovery tests.
 5. **WPF integration:** live parameter updates, presets, output selector, processing state and diagnostics.
@@ -52,7 +52,7 @@ The driver will require WDK-based development, package validation and appropriat
 
 ## Build status
 
-The native DSP library and its test target build successfully in CI on the recorded commit above. The virtual driver, WASAPI audio engine, routing, settings bridge, installer/signing and actual end-to-end playback are **not implemented yet**. The current CI artifact is not a usable WhynotEQ audio product.
+The native DSP library and its test target have passed CI. The initial Windows-only WASAPI endpoint/loopback diagnostic target is now in the build workflow; its first CI result is pending. Continuous audio forwarding, the virtual driver, DSP integration, settings bridge, installer/signing and actual end-to-end playback are **not implemented yet**. The current CI artifact is not a usable WhynotEQ audio product.
 
 ## References
 
