@@ -466,10 +466,17 @@ public partial class MainWindow : Window
             };
 
             string tempPath = presetPath + ".tmp";
-            File.WriteAllText(tempPath,
-                JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
-                new UTF8Encoding(false));
-            File.Move(tempPath, presetPath, overwrite: true);
+            try
+            {
+                File.WriteAllText(tempPath,
+                    JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
+                    new UTF8Encoding(false));
+                File.Move(tempPath, presetPath, overwrite: true);
+            }
+            finally
+            {
+                TryDeleteTemporaryFile(tempPath);
+            }
             RefreshSavedPresets(name);
             StatusText.Text = $"Preset \"{name}\" saved in the portable Presets folder. Click Apply settings to send it to Equalizer APO.";
             StatusText.Foreground = (Brush)FindResource("AccentBrush");
@@ -597,10 +604,17 @@ public partial class MainWindow : Window
 
             string targetPath = existingPath ?? Path.Combine(_presetsDirectory, $"{Guid.NewGuid():N}.json");
             string tempPath = targetPath + ".tmp";
-            File.WriteAllText(tempPath,
-                JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
-                new UTF8Encoding(false));
-            File.Move(tempPath, targetPath, overwrite: true);
+            try
+            {
+                File.WriteAllText(tempPath,
+                    JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
+                    new UTF8Encoding(false));
+                File.Move(tempPath, targetPath, overwrite: true);
+            }
+            finally
+            {
+                TryDeleteTemporaryFile(tempPath);
+            }
             RefreshSavedPresets(preset.Name);
             StatusText.Text = $"Preset \"{preset.Name}\" imported. Load it and click Apply settings to activate it.";
             StatusText.Foreground = (Brush)FindResource("AccentBrush");
@@ -997,6 +1011,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void TryDeleteTemporaryFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+            // Cleanup is best-effort and must not hide the original write/move failure.
+        }
+    }
+
     private void SaveSettings()
     {
         var settings = new AppSettings
@@ -1008,8 +1035,15 @@ public partial class MainWindow : Window
             Bypassed = _bypassed
         };
         string tempPath = _settingsPath + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
-        File.Move(tempPath, _settingsPath, overwrite: true);
+        try
+        {
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            File.Move(tempPath, _settingsPath, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteTemporaryFile(tempPath);
+        }
     }
 
     protected override void OnClosed(EventArgs e)
