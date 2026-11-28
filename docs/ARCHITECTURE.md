@@ -47,6 +47,19 @@ The driver should expose only the formats and channel layouts actually supported
 
 Installation must be explicit and reversible. It must not modify unrelated OEM audio INF files, replace physical audio drivers, create scheduled tasks, or install an always-on Windows service. The user-mode audio engine runs only while WhynotEQ processing is enabled; it is not a Windows service or scheduled task. Closing/stopping the engine means the virtual endpoint can no longer forward audio, so the app must clearly show this state and provide a safe way to switch back to the physical output.
 
+## Windows 11 loopback requirements
+
+WASAPI loopback capture is available only for shared-mode render streams. It does not create an audio tap by itself: the virtual endpoint/driver must expose a real loopback path that returns the actual rendered stream. The Microsoft SysVAD sample is useful as a WDK reference, but its sample virtual driver simulates loopback with a generated tone rather than implementing a production mixer. We must not mistake a successful SysVAD build or an active loopback meter for proof that WhynotEQ audio is being transported.
+
+For the WhynotEQ driver:
+- Implement a real render-to-loopback data path (a loopback pin or an explicitly paired capture endpoint) that exposes the actual mixed PCM stream.
+- Verify that the capture data is the same signal sent to the virtual render endpoint, with the intended pre/post volume and mute behavior.
+- For Windows 11 24H2 and later, review and implement the `KSPROPERTY_AUDIOLOOPBACK_TAPPOINT_CAPS` capability query and honor the OS-selected loopback tap-point attribute. This requirement is documented for Windows 11 24H2.
+- The first audio-engine milestone is shared-mode PCM only. WASAPI loopback cannot capture an exclusive-mode render stream.
+- Test silence, impulses, left/right channel identity, multiple simultaneous application streams, endpoint volume/mute, format changes, device stop/start and sleep/resume.
+
+The exact minimum Windows 11 release/build will be set after confirming the target machine's `winver` version. Do not assume every Windows 11 release has identical loopback-driver requirements.
+
 ## DSP pipeline
 
 1. Input format conversion to interleaved float32.
