@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using WhynotEQ;
 using Xunit;
@@ -19,6 +20,26 @@ public sealed class PresetValidationTests
                 () => MainWindow.ReadPresetFile(path));
 
             Assert.Contains("cannot exceed 1024 KiB", error.Message);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ReadPresetFileAcceptsUtf8Bom()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"WhynotEQ-bom-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, JsonSerializer.Serialize(CreateValidPreset()), new UTF8Encoding(true));
+
+            MainWindow.CustomPreset? preset = MainWindow.ReadPresetFile(path);
+
+            Assert.NotNull(preset);
+            MainWindow.ValidateCustomPreset(preset);
         }
         finally
         {
