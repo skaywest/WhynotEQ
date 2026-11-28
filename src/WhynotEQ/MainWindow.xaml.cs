@@ -424,6 +424,8 @@ public partial class MainWindow : Window
 
     private sealed class ParametricFilter
     {
+        public ParametricFilter() { }
+
         public bool Enabled { get; set; }
         public double Frequency { get; set; } = 1000;
         public double Gain { get; set; }
@@ -432,6 +434,8 @@ public partial class MainWindow : Window
 
     private sealed class AppSettings
     {
+        public AppSettings() { }
+
         public string ConfigDirectory { get; set; } = string.Empty;
         public double Preamp { get; set; }
         public double[] Gains { get; set; } = new double[10];
