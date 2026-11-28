@@ -316,9 +316,10 @@ public partial class MainWindow : Window
                 ? $" Potential clipping risk: consider lowering Preamp by at least {(_preamp + conservativeBoost).ToString("0.0", CultureInfo.InvariantCulture)} dB."
                 : string.Empty;
 
+            string scopeNotice = GetConfigurationScopeNotice(mainText);
             StatusText.Text = (bypass
                 ? "WhynotEQ bypassed. The system audio device remains unchanged."
-                : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning + clippingWarning;
+                : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning + clippingWarning + scopeNotice;
             StatusText.Foreground = settingsWarning is not null || clippingRisk
                 ? Brushes.Orange
                 : (Brush)FindResource("AccentBrush");
@@ -362,6 +363,45 @@ public partial class MainWindow : Window
         }
 
         return builder.ToString();
+    }
+
+    private static string GetConfigurationScopeNotice(string configText)
+    {
+        string? deviceScope = null;
+        string? channelScope = null;
+        string? stageScope = null;
+
+        foreach (string rawLine in configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            string line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+                continue;
+
+            int separator = line.IndexOf(':');
+            if (separator <= 0)
+                continue;
+
+            string command = line[..separator].Trim();
+            string value = line[(separator + 1)..].Trim();
+            if (command.Equals("Device", StringComparison.OrdinalIgnoreCase))
+                deviceScope = value;
+            else if (command.Equals("Channel", StringComparison.OrdinalIgnoreCase))
+                channelScope = value;
+            else if (command.Equals("Stage", StringComparison.OrdinalIgnoreCase))
+                stageScope = value;
+        }
+
+        var activeScopes = new List<string>();
+        if (!string.IsNullOrWhiteSpace(deviceScope) && !deviceScope.Equals("all", StringComparison.OrdinalIgnoreCase))
+            activeScopes.Add($"Device: {deviceScope}");
+        if (!string.IsNullOrWhiteSpace(channelScope) && !channelScope.Equals("all", StringComparison.OrdinalIgnoreCase))
+            activeScopes.Add($"Channel: {channelScope}");
+        if (!string.IsNullOrWhiteSpace(stageScope))
+            activeScopes.Add($"Stage: {stageScope}");
+
+        return activeScopes.Count == 0
+            ? string.Empty
+            : $" Check config scope: {string.Join("; ", activeScopes)}. The WhynotEQ include is appended at the end and follows these scope directives.";
     }
 
     private void SetError(string message)
