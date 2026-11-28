@@ -865,8 +865,9 @@ public partial class MainWindow : Window
         string? deviceScope = null;
         string? channelScope = null;
         string? stageScope = null;
+        bool hasOtherInclude = false;
 
-        foreach (string rawLine in configText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string rawLine in configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             string line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith('#'))
@@ -884,6 +885,9 @@ public partial class MainWindow : Window
                 channelScope = value;
             else if (command.Equals("Stage", StringComparison.OrdinalIgnoreCase))
                 stageScope = value;
+            else if (command.Equals("Include", StringComparison.OrdinalIgnoreCase) &&
+                     !value.Equals("WhynotEQ.txt", StringComparison.OrdinalIgnoreCase))
+                hasOtherInclude = true;
         }
 
         var activeScopes = new List<string>();
@@ -894,9 +898,13 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(stageScope))
             activeScopes.Add($"Stage: {stageScope}");
 
-        return activeScopes.Count == 0
-            ? string.Empty
-            : $" Check config scope: {string.Join("; ", activeScopes)}. The WhynotEQ include is appended at the end and follows these scope directives.";
+        var notices = new List<string>();
+        if (activeScopes.Count > 0)
+            notices.Add($"Check config scope: {string.Join("; ", activeScopes)}. The WhynotEQ include is appended at the end and follows these scope directives.");
+        if (hasOtherInclude)
+            notices.Add("Existing Include directives may change the active scope; WhynotEQ only inspects config.txt and does not parse nested include files.");
+
+        return notices.Count == 0 ? string.Empty : " " + string.Join(" ", notices);
     }
 
     private void SetError(string message)
