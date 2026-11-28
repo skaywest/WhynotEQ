@@ -145,19 +145,32 @@ public partial class MainWindow : Window
             string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
             const string includeLine = "Include: WhynotEQ.txt";
 
-            if (!mainText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                         .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase)))
+            // Write our dedicated include first. If this fails, the user's main config is untouched.
+            string generated = BuildEqualizerConfig(bypass);
+            string includeTempPath = includePath + ".tmp";
+            File.WriteAllText(includeTempPath, generated, new UTF8Encoding(false));
+            File.Move(includeTempPath, includePath, overwrite: true);
+
+            bool includeAlreadyPresent = mainText
+                .Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase));
+
+            if (!includeAlreadyPresent)
             {
                 string backupPath = mainConfig + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
                 File.Copy(mainConfig, backupPath, overwrite: false);
-                string separator = mainText.Length == 0 || mainText.EndsWith('\n') ? string.Empty : Environment.NewLine;
-                File.WriteAllText(mainConfig, mainText + separator + Environment.NewLine + "# Added by WhynotEQ" + Environment.NewLine + includeLine + Environment.NewLine, new UTF8Encoding(false));
-            }
 
-            string generated = BuildEqualizerConfig(bypass);
-            string tempPath = includePath + ".tmp";
-            File.WriteAllText(tempPath, generated, new UTF8Encoding(false));
-            File.Move(tempPath, includePath, overwrite: true);
+                string separator = mainText.Length == 0 || mainText.EndsWith('\\n')
+                    ? string.Empty
+                    : Environment.NewLine;
+                string updatedMainConfig = mainText + separator + Environment.NewLine
+                    + "# Added by WhynotEQ" + Environment.NewLine
+                    + includeLine + Environment.NewLine;
+
+                string mainTempPath = mainConfig + ".whynoteq.tmp";
+                File.WriteAllText(mainTempPath, updatedMainConfig, new UTF8Encoding(false));
+                File.Move(mainTempPath, mainConfig, overwrite: true);
+            }
 
             _bypassed = bypass;
             UpdateModeLabel();
