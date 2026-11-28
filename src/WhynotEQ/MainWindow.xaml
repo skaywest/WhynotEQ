@@ -127,6 +127,31 @@
                                 <StackPanel x:Name="ParametricPanel"/>
                             </StackPanel>
                         </Expander>
+                        <Expander Header="CUSTOM PRESETS" Foreground="#55B9FF"
+                                  Background="#0E1928" BorderBrush="#29435E" BorderThickness="1"
+                                  Padding="10" Margin="0,8,0,8">
+                            <StackPanel>
+                                <TextBlock Text="Save your current graphic EQ, preamp and five PEQ filters as a named portable preset."
+                                           Foreground="#8FA8C2" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.2*"/>
+                                        <ColumnDefinition Width="1.2*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="PresetNameBox" Grid.Column="0" Margin="0,0,6,0"
+                                             VerticalContentAlignment="Center" ToolTip="Preset name"/>
+                                    <ComboBox x:Name="SavedPresetCombo" Grid.Column="1" Margin="0,0,6,0"
+                                              VerticalContentAlignment="Center" Background="#0E1928"
+                                              Foreground="#EAF4FF"/>
+                                    <Button Grid.Column="2" Content="Save" Click="SavePresetButton_Click" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="3" Content="Load" Click="LoadPresetButton_Click" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="4" Content="Delete" Click="DeletePresetButton_Click" Margin="0"/>
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
