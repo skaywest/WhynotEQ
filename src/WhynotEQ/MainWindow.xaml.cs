@@ -144,19 +144,13 @@ public partial class MainWindow : Window
             string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
             const string includeLine = "Include: WhynotEQ.txt";
 
-            // Preserve a pre-existing file with this name, but do not create a new backup
-            // every time WhynotEQ updates its own previously generated include.
+            // Keep one untouched recovery copy of whatever was present before WhynotEQ
+            // first takes ownership of this include filename. Never overwrite that copy.
             if (File.Exists(includePath))
             {
-                string existingInclude = File.ReadAllText(includePath, Encoding.UTF8);
-                bool wasGeneratedByWhynotEq = existingInclude.StartsWith(
-                    "# WhynotEQ generated settings.",
-                    StringComparison.Ordinal);
-                if (!wasGeneratedByWhynotEq)
-                {
-                    string includeBackupPath = includePath + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
+                string includeBackupPath = includePath + ".whynoteq-original-backup";
+                if (!File.Exists(includeBackupPath))
                     File.Copy(includePath, includeBackupPath, overwrite: false);
-                }
             }
 
             // Write our dedicated include first. If this fails, the user's main config is untouched.
