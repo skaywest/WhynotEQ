@@ -89,7 +89,7 @@ public sealed class ConfigFileManagerTests
         File.WriteAllText(include, originalInclude);
         Directory.CreateDirectory(include + ".whynoteq-original-backup");
 
-        Assert.ThrowsAny<Exception>(() => ConfigFileManager.Apply(folder.Path, "# generated\\n"));
+        Assert.ThrowsAny<Exception>(() => ConfigFileManager.Apply(folder.Path, "# generated\n"));
 
         Assert.Equal(originalMain, File.ReadAllText(main));
         Assert.Equal(originalInclude, File.ReadAllText(include));
@@ -157,17 +157,17 @@ public sealed class ConfigFileManagerTests
         using var folder = new TemporaryDirectory();
         string main = Path.Combine(folder.Path, "config.txt");
         var encoding = new UnicodeEncoding(false, true);
-        string originalText = "Device: all\\r\\nInclude: WhynotEQ.txt\\r\\n";
+        string originalText = "Device: all\r\nInclude: WhynotEQ.txt\r\n";
         File.WriteAllBytes(main, encoding.GetPreamble().Concat(new UnicodeEncoding(false, false).GetBytes(originalText)).ToArray());
 
-        ConfigFileManager.Apply(folder.Path, "# generated\\n");
+        ConfigFileManager.Apply(folder.Path, "# generated\n");
         byte[] afterFirstApply = File.ReadAllBytes(main);
-        ConfigFileManager.Apply(folder.Path, "# regenerated\\n");
+        ConfigFileManager.Apply(folder.Path, "# regenerated\n");
 
         string finalText = File.ReadAllText(main);
         Assert.Equal(1, CountIncludeLines(finalText));
         Assert.Equal(afterFirstApply, File.ReadAllBytes(main));
-        Assert.Equal("# regenerated\\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
+        Assert.Equal("# regenerated\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
     }
 
     private static int CountIncludeLines(string text) =>
