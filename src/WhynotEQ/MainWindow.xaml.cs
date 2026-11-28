@@ -865,6 +865,12 @@ public partial class MainWindow : Window
         string? deviceScope = null;
         string? channelScope = null;
         string? stageScope = null;
+        string? includeDeviceScope = null;
+        string? includeChannelScope = null;
+        string? includeStageScope = null;
+        int whynotIncludeCount = 0;
+        int conditionalDepth = 0;
+        bool includeUnderConditional = false;
         bool hasOtherInclude = false;
 
         foreach (string rawLine in configText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
@@ -885,22 +891,52 @@ public partial class MainWindow : Window
                 channelScope = value;
             else if (command.Equals("Stage", StringComparison.OrdinalIgnoreCase))
                 stageScope = value;
-            else if (command.Equals("Include", StringComparison.OrdinalIgnoreCase) &&
-                     !value.Equals("WhynotEQ.txt", StringComparison.OrdinalIgnoreCase))
-                hasOtherInclude = true;
+            else if (command.Equals("If", StringComparison.OrdinalIgnoreCase))
+                conditionalDepth++;
+            else if (command.Equals("EndIf", StringComparison.OrdinalIgnoreCase))
+                conditionalDepth = Math.Max(0, conditionalDepth - 1);
+            else if (command.Equals("Include", StringComparison.OrdinalIgnoreCase))
+            {
+                if (value.Equals("WhynotEQ.txt", StringComparison.OrdinalIgnoreCase))
+                {
+                    whynotIncludeCount++;
+                    if (whynotIncludeCount == 1)
+                    {
+                        includeDeviceScope = deviceScope;
+                        includeChannelScope = channelScope;
+                        includeStageScope = stageScope;
+                        includeUnderConditional = conditionalDepth > 0;
+                    }
+                }
+                else
+                    hasOtherInclude = true;
+            }
         }
 
+        string? effectiveDeviceScope = whynotIncludeCount > 0 ? includeDeviceScope : deviceScope;
+        string? effectiveChannelScope = whynotIncludeCount > 0 ? includeChannelScope : channelScope;
+        string? effectiveStageScope = whynotIncludeCount > 0 ? includeStageScope : stageScope;
+
         var activeScopes = new List<string>();
-        if (!string.IsNullOrWhiteSpace(deviceScope) && !deviceScope.Equals("all", StringComparison.OrdinalIgnoreCase))
-            activeScopes.Add($"Device: {deviceScope}");
-        if (!string.IsNullOrWhiteSpace(channelScope) && !channelScope.Equals("all", StringComparison.OrdinalIgnoreCase))
-            activeScopes.Add($"Channel: {channelScope}");
-        if (!string.IsNullOrWhiteSpace(stageScope))
-            activeScopes.Add($"Stage: {stageScope}");
+        if (!string.IsNullOrWhiteSpace(effectiveDeviceScope) && !effectiveDeviceScope.Equals("all", StringComparison.OrdinalIgnoreCase))
+            activeScopes.Add($"Device: {effectiveDeviceScope}");
+        if (!string.IsNullOrWhiteSpace(effectiveChannelScope) && !effectiveChannelScope.Equals("all", StringComparison.OrdinalIgnoreCase))
+            activeScopes.Add($"Channel: {effectiveChannelScope}");
+        if (!string.IsNullOrWhiteSpace(effectiveStageScope))
+            activeScopes.Add($"Stage: {effectiveStageScope}");
 
         var notices = new List<string>();
         if (activeScopes.Count > 0)
-            notices.Add($"Check config scope: {string.Join("; ", activeScopes)}. The WhynotEQ include is appended at the end and follows these scope directives.");
+        {
+            string scopeSubject = whynotIncludeCount > 0
+                ? "The existing WhynotEQ include is under"
+                : "The config ends under";
+            notices.Add($"{scopeSubject} {string.Join("; ", activeScopes)}. This may limit where WhynotEQ is applied.");
+        }
+        if (whynotIncludeCount > 1)
+            notices.Add($"Found {whynotIncludeCount} WhynotEQ include directives; the same EQ may be applied more than once. Keep only one.");
+        if (includeUnderConditional)
+            notices.Add("The WhynotEQ include is inside an If block and may be applied only when that condition is true.");
         if (hasOtherInclude)
             notices.Add("Existing Include directives may change the active scope; WhynotEQ only inspects config.txt and does not parse nested include files.");
 
