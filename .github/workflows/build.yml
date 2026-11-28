@@ -5,6 +5,7 @@ on:
     branches: [main, dev]
     paths:
       - "src/**"
+      - "tests/**"
       - ".github/workflows/build.yml"
   pull_request:
     branches: [main]
@@ -24,6 +25,9 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+
+      - name: Run automated tests
+        run: dotnet test .\\tests\\WhynotEQ.Tests\\WhynotEQ.Tests.csproj -c Release
 
       - name: Publish portable Windows x64
         run: dotnet publish .\src\WhynotEQ\WhynotEQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\artifacts\WhynotEQ-win-x64
