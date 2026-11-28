@@ -9,15 +9,22 @@ public sealed class PresetValidationTests
     [Fact]
     public void RejectsPresetFilesLargerThanOneMiBBeforeDeserializing()
     {
-        using var folder = new TemporaryDirectory();
-        string path = Path.Combine(folder.Path, "oversized.json");
-        using (var stream = File.Create(path))
-            stream.SetLength(MainWindow.MaxPresetFileSizeBytes + 1);
+        string path = Path.Combine(Path.GetTempPath(), $"WhynotEQ-oversized-{Guid.NewGuid():N}.json");
+        try
+        {
+            using (var stream = File.Create(path))
+                stream.SetLength(MainWindow.MaxPresetFileSizeBytes + 1);
 
-        InvalidDataException error = Assert.Throws<InvalidDataException>(
-            () => MainWindow.ReadPresetFile(path));
+            InvalidDataException error = Assert.Throws<InvalidDataException>(
+                () => MainWindow.ReadPresetFile(path));
 
-        Assert.Contains("cannot exceed 1024 KiB", error.Message);
+            Assert.Contains("cannot exceed 1024 KiB", error.Message);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
     }
 
     [Fact]
