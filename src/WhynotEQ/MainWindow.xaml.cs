@@ -211,6 +211,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MarkBuiltInPresetCustom()
+    {
+        if (!_applyingPreset && PresetCombo is not null && PresetCombo.SelectedIndex >= 0)
+            PresetCombo.SelectedIndex = -1;
+    }
+
     private void ResponseCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderResponseGraph();
 
     private void RenderResponseGraph()
