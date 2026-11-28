@@ -7,7 +7,7 @@ WhynotEQ will use a custom Windows virtual playback endpoint, a user-mode audio 
 ## Components
 
 - `WhynotEQ.VirtualAudio`: minimal WDK-based virtual audio driver/package. It exposes a virtual playback endpoint to Windows and transports audio to the user-mode engine. Keep kernel-mode code minimal; do not put EQ/DSP algorithms in the driver.
-- `WhynotEQ.AudioEngine`: user-mode process that owns WASAPI capture/render clients, device enumeration, output selection, format conversion, buffering, clock-drift handling, device notifications and recovery.
+- `WhynotEQ.AudioEngine`: user-mode process that owns WASAPI capture/render clients, device enumeration, output selection, format conversion, buffering, clock-drift handling, device notifications and recovery. The first checked-in target is a diagnostic CLI that lists render endpoints and probes shared-mode WASAPI loopback; it is not yet the continuous audio forwarding engine.
 - `WhynotEQ.Dsp`: native C++ DSP library, independent of Windows UI, COM and endpoint APIs.
 - `WhynotEQ`: WPF control panel for presets, EQ, bypass, physical output selection, processing state and diagnostics.
 - `WhynotEQ.Installer`: signed driver package plus application installation, explicit default-device setup, rollback and uninstall.
@@ -78,6 +78,10 @@ The current DSP core's `Configure` operation is not safe to call concurrently wi
 - Driver: INF/package validation, supported format matrix, install/uninstall, device enumeration, signing and recovery.
 - End-to-end: audible playback through several physical output classes, bypass, output switching, sleep/resume, sample-rate changes, latency, CPU and memory under gaming load.
 - Release: signed installer, rollback, diagnostics and documented limitations.
+
+## Windows 11 development target
+
+The first supported development platform is Windows 11 x64. The exact minimum Windows 11 release/build is not yet fixed; verify the target PC with `winver` before locking the driver's loopback property implementation and package target. Windows 11 24H2 and later require the audio loopback tap-point capability/property path documented by Microsoft.
 
 ## Current implementation status
 
