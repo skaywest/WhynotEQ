@@ -130,6 +130,38 @@ public sealed class EqualizerLogicTests
     }
 
     [Fact]
+    public void ScopeNoticeChecksScopeAtExistingWhynotIncludePosition()
+    {
+        string config = "Device: Headphones\nChannel: L\nInclude: WhynotEQ.txt\nDevice: all\nChannel: all\n";
+
+        string notice = MainWindow.GetConfigurationScopeNotice(config);
+
+        Assert.Contains("existing WhynotEQ include is under", notice);
+        Assert.Contains("Device: Headphones", notice);
+        Assert.Contains("Channel: L", notice);
+    }
+
+    [Fact]
+    public void ScopeNoticeWarnsAboutDuplicateWhynotIncludes()
+    {
+        string config = "Include: WhynotEQ.txt\nInclude: whynoteq.txt\n";
+
+        string notice = MainWindow.GetConfigurationScopeNotice(config);
+
+        Assert.Contains("Found 2 WhynotEQ include directives", notice);
+    }
+
+    [Fact]
+    public void ScopeNoticeWarnsWhenWhynotIncludeIsInsideIfBlock()
+    {
+        string config = "If: sampleRate > 44100\nInclude: WhynotEQ.txt\nEndIf:\n";
+
+        string notice = MainWindow.GetConfigurationScopeNotice(config);
+
+        Assert.Contains("inside an If block", notice);
+    }
+
+    [Fact]
     public void ScopeNoticeWarnsWhenOtherIncludeFilesMayChangeScope()
     {
         string config = "Device: all\nChannel: all\nStage: post-mix\nInclude: presets\\headphones.txt\n";
