@@ -24,11 +24,15 @@ internal static class ConfigFileManager
         byte[]? previousInclude = includeExisted ? File.ReadAllBytes(includePath) : null;
 
         // Create recovery copies before changing either active configuration file.
-        if (includeExisted)
+        string originalIncludeBackup = includePath + ".whynoteq-original-backup";
+        if (!File.Exists(originalIncludeBackup))
         {
-            string originalBackup = includePath + ".whynoteq-original-backup";
-            if (!File.Exists(originalBackup))
-                File.Copy(includePath, originalBackup, overwrite: false);
+            if (includeExisted)
+                File.Copy(includePath, originalIncludeBackup, overwrite: false);
+            else
+                File.WriteAllText(originalIncludeBackup,
+                    "# WhynotEQ backup marker: no WhynotEQ.txt existed before the first apply.\n",
+                    new UTF8Encoding(false));
         }
 
         if (!includeAlreadyPresent)
