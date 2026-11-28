@@ -367,6 +367,7 @@ public partial class MainWindow : Window
         Array.Copy(gains, _gains, _gains.Length);
         BuildBandControls();
         _applyingPreset = false;
+        RenderResponseGraph();
         StatusText.Text = $"Preset selected: {((ComboBoxItem)combo.SelectedItem).Content}. Click Apply settings to send it to Equalizer APO.";
         StatusText.Foreground = (Brush)FindResource("MutedBrush");
     }
