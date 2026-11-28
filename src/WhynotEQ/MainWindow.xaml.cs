@@ -494,10 +494,11 @@ public partial class MainWindow : Window
             // A damaged preset must never be partially loaded or silently clamped.
             ValidateCustomPreset(preset);
 
+            double[] validatedGains = preset.Gains!;
             _preamp = preset.Preamp;
             PreampSlider.Value = _preamp;
             for (int i = 0; i < _gains.Length; i++)
-                _gains[i] = preset.Gains[i];
+                _gains[i] = validatedGains[i];
 
             if (preset.ParametricFilters is { Length: 5 })
             {
