@@ -6,6 +6,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "README.md"
       - ".github/workflows/build.yml"
   pull_request:
     branches: [main]
