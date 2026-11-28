@@ -1,69 +1,51 @@
 # WhynotEQ
 
-A lightweight, portable Windows system equalizer with a custom blue interface.
+A Windows system equalizer with a custom blue interface. The intended product is a **standalone DSP + Windows Audio Processing Object (APO)**. Equalizer APO is not part of the target architecture.
 
-## Current status
+## Project status
 
-**Early prototype (v0.1 development).** The WPF interface and Equalizer APO configuration writer are on the `dev` branch. Windows x64 publishing and ZIP packaging have passed GitHub Actions. This confirms compilation and packaging only; audio-path behavior still requires testing on a Windows PC with Equalizer APO installed.
+**Architecture migration in progress. Do not use the current v0.1 executable to apply audio settings.** The existing WPF prototype still contains the old Equalizer APO configuration writer. During migration, its Apply/Bypass actions are being disabled so this legacy code cannot modify an Equalizer APO installation.
 
-## Audio architecture
+The current CI success only proves that the legacy WPF project and its unit tests build. It does not prove that a standalone APO exists or that system audio is being processed by WhynotEQ.
 
-WhynotEQ uses **Equalizer APO** as its system audio processing layer. Equalizer APO is installed separately and must be enabled for the intended playback device using its Configurator. WhynotEQ does not create a virtual output device.
+## Target architecture
 
-The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: WhynotEQ.txt` line to the end of Equalizer APO's `config.txt`. It creates a timestamped backup of `config.txt` before making that change and does not replace the user's existing filter configuration. If a `WhynotEQ.txt` already exists, it is backed up once as `WhynotEQ.txt.whynoteq-original-backup`; if it did not exist, a small marker file records that fact. If the include file is later edited or replaced by the user, WhynotEQ creates a timestamped backup before overwriting those newer contents. If updating `config.txt` fails after the include is written, the previous include is restored (or the newly created include is removed). Before replacing `config.txt`, WhynotEQ re-reads it and aborts if its bytes changed during preparation, then restores the include; this reduces the chance of overwriting a concurrent edit but is not a filesystem-wide lock. If that automatic rollback also fails, the app reports both failures and identifies the recovery backup; it preserves any rollback staging file that may help manual recovery. Because Equalizer APO's `Device:`, `Channel:`, and `Stage:` directives affect following lines, the app checks the scope at an existing `Include: WhynotEQ.txt` line, or the final scope if it needs to append that line. It warns about restrictive scopes, duplicate WhynotEQ includes, and includes inside an `If:` block. It also warns when other `Include:` files are present, because their contents are not parsed and may change scope. Check these warnings if the EQ does not affect the intended playback device or channels.
+- A native C++ DSP core, shared by the APO and tested independently.
+- A native Windows APO COM component that processes audio inside the Windows audio engine.
+- The WPF app remains the control panel and edits WhynotEQ settings; it does not process or reroute audio itself.
+- No Equalizer APO, VB-CABLE, virtual audio endpoint, game injection, overlay, input hooks, custom kernel-mode audio driver, Windows service, or scheduled task.
+- No blocking work, file I/O, locks, heap allocations, or UI calls on the APO real-time processing path.
+- Install/uninstall must be explicit, reversible, and use a correctly packaged Windows component. The APO must fail safely to pass-through if settings are unavailable or invalid.
 
-## Features in the prototype
+## Important Windows deployment limitation
 
-- 10-band graphic EQ (31 Hz to 16 kHz).
-- Built-in presets: Flat, Bass Boost, Bass Cut, Vocal Clarity, Treble Boost, and Gaming / Footsteps. Presets change the on-screen EQ curve; click Apply settings to write them to Equalizer APO.
-- Save, load, replace, delete, import and export named custom presets. Presets store the graphic EQ, preamp and all five parametric filters as JSON files in a portable `Presets` folder beside the executable; imported files are validated before being accepted.
-- Live estimated frequency-response graph for the combined Graphic EQ, PEQ and preamp. The curve is an approximation for visualization, not a measurement of the audio device or Equalizer APO output.
-- Five-band parametric EQ with independently enabled peaking filters (20–20000 Hz, ±12 dB, Q 0.1–10).
-- Preamp control with a conservative post-apply clipping-headroom warning when positive EQ boosts may exceed available headroom.
-- Apply and bypass controls.
-- Remembers the selected APO config folder, graphic EQ values, parametric filter settings, preamp and bypass state in `WhynotEQ.settings.json` beside the executable.
-- No virtual audio endpoint, custom kernel driver, game injection, overlay, input hook, Windows service, or scheduled task.
+A custom APO is a user-mode COM component, but Windows does not provide a supported global registration switch that attaches one third-party APO to every unrelated audio driver. The componentized APO model associates the APO device with a particular audio device; Microsoft explicitly documents that a componentized APO cannot be globally registered and reused by multiple different drivers.
 
-## Automated checks
+Therefore, initial support must target a specific, tested playback-device driver/package. Wider support may require separate compatible extension packages for additional device families. We will not modify arbitrary vendor driver INF files automatically, replace the user's audio driver, or claim universal Realtek/USB/Bluetooth support.
 
-The Windows CI runs the automated test suite before publishing the portable package. Tests cover custom preset validation and JSON round-trips, graphic EQ interpolation, peaking-filter response math, generated Equalizer APO commands, bypass output, include-line detection, and configuration-scope warnings. Passing CI confirms the tested logic and Windows build; it does not replace listening and latency checks on the target PC.
+Windows 11 21H2 and later use the `AudioProcessingObject` INF class. Windows 10 uses `SoftwareComponent` and has separate packaging requirements. The first native deployment milestone will target Windows 11 x64; Windows 10 support is a separate packaging milestone, not an assumption.
 
-## Requirements
+## Development milestones
 
-- Windows 10/11 x64.
-- .NET 8 is included in the self-contained publish.
-- Equalizer APO installed separately for system-wide audio processing.
+1. **DSP core:** portable C++ biquad engine, 10-band graphic EQ, preamp, five parametric peaking filters, stable parameter validation, deterministic tests.
+2. **APO shell:** COM activation, format negotiation, lock/unlock lifecycle, real-time-safe processing, channel/sample-format handling, pass-through fallback.
+3. **Settings bridge:** validated configuration exchange between WPF and APO without blocking or file access in the real-time callback; safe update semantics.
+4. **Device integration:** one explicitly supported Windows 11 playback device, using a componentized APO package based on Microsoft's documented model and samples.
+5. **Installer and recovery:** signed package strategy, install/uninstall, restore previous device configuration, diagnostics and clear rollback.
+6. **Hardware validation:** actual playback tests, device switching, sleep/resume, sample rates, channel layouts, latency and CPU measurement on a real PC.
 
-## Build
+## Existing prototype
 
-Install the .NET 8 SDK on Windows, then run:
+The current `src/WhynotEQ` WPF application contains the visual EQ, preset management, response-curve display and legacy Equalizer APO writer. The UI and preset model may be reused, but the configuration writer and all Equalizer APO-specific settings/diagnostics must be removed before the app can be called standalone.
 
-```powershell
-dotnet publish .\src\WhynotEQ\WhynotEQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-```
+## Build status
 
-GitHub Actions builds the same Windows x64 portable package on pushes to `main` and `dev`.
+The old WPF prototype has a passing Windows CI build. Native APO code, its INF package, signing, installation and actual audio processing are **not implemented yet**. A successful compile or DSP unit test will never be described as proof of working system audio.
 
-## First use
+## References
 
-1. Install Equalizer APO from its official project source.
-2. Open Equalizer APO Configurator and enable it for the actual playback device (for example, the Realtek headphones output).
-3. Restart Windows if the Configurator requests it.
-4. Extract and run WhynotEQ from a folder where the current Windows user can write its settings file.
-5. Select the Equalizer APO config folder containing `config.txt`.
-6. Click **Apply settings**. If Windows denies writing under Program Files, close the app and run it as administrator only for the apply operation.
-7. Keep the generated backup file. Do not manually remove Equalizer APO's other configuration entries.
+- [Microsoft: Audio Processing Object Architecture](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processing-object-architecture)
+- [Microsoft: Implementing Audio Processing Objects](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/implementing-audio-processing-objects)
+- [Microsoft: Deploying Audio Processing Objects](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/deploying-audio-processing-objects)
+- [Microsoft Windows Driver Samples: SysVAD APO](https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad/APO)
 
-## Latency and compatibility
-
-WhynotEQ adds no virtual-device routing layer. Equalizer APO applies processing in the Windows audio path, but actual end-to-end latency depends on the device, driver, Windows audio mode, and buffer settings. **No zero-latency or universal anti-cheat compatibility guarantee is made.** WhynotEQ does not interact with game processes or anti-cheat processes.
-
-## Safety and removal
-
-- To bypass WhynotEQ, use the **Bypass** button; this leaves the Equalizer APO include in place but writes no active WhynotEQ filters.
-- To fully detach it, remove only the `Include: WhynotEQ.txt` line added by WhynotEQ from Equalizer APO's `config.txt`, then delete `WhynotEQ.txt`.
-- The timestamped `config.txt.whynoteq-backup-*` file is a recovery copy. Restore it only if you understand that it will roll back any later edits made to `config.txt`.
-
-## License
-
-TBD.
