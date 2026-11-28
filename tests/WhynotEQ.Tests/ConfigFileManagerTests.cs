@@ -1,0 +1,93 @@
+using Xunit;
+
+namespace WhynotEQ.Tests;
+
+public sealed class ConfigFileManagerTests
+{
+    [Fact]
+    public void ApplyPreservesMainConfigBackupAndOriginalIncludeBackup()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        const string originalMain = "Preamp: -2 dB\n";
+        const string originalInclude = "# user's previous include\n";
+        File.WriteAllText(main, originalMain);
+        File.WriteAllText(include, originalInclude);
+
+        string returned = ConfigFileManager.Apply(folder.Path, "# generated EQ\n", new DateTime(2026, 11, 28, 12, 30, 0));
+
+        Assert.Equal(originalMain, returned);
+        Assert.Equal(originalInclude, File.ReadAllText(include + ".whynoteq-original-backup"));
+        Assert.Equal(originalMain, File.ReadAllText(main + ".whynoteq-backup-20261128-123000"));
+        Assert.Equal("# generated EQ\n", File.ReadAllText(include));
+        Assert.Equal(1, CountIncludeLines(File.ReadAllText(main)));
+    }
+
+    [Fact]
+    public void RepeatedApplyDoesNotDuplicateIncludeOrCreateAnotherMainBackup()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        File.WriteAllText(main, "Device: all\n");
+        var timestamp = new DateTime(2026, 11, 28, 12, 30, 0);
+
+        ConfigFileManager.Apply(folder.Path, "# first\n", timestamp);
+        ConfigFileManager.Apply(folder.Path, "# second\n", timestamp);
+
+        Assert.Equal(1, CountIncludeLines(File.ReadAllText(main)));
+        Assert.Equal("# second\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
+        Assert.Single(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*"));
+    }
+
+    [Fact]
+    public void FailedMainConfigUpdateRestoresPreviouslyExistingInclude()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        const string originalMain = "Preamp: -1 dB\nInclude: WhynotEQ.txt\n";
+        const string originalInclude = "# existing settings\n";
+        File.WriteAllText(main, originalMain);
+        File.WriteAllText(include, originalInclude);
+        Directory.CreateDirectory(main + ".whynoteq.tmp");
+
+        Assert.ThrowsAny<IOException>(() => ConfigFileManager.Apply(folder.Path, "# new settings\n"));
+
+        Assert.Equal(originalMain, File.ReadAllText(main));
+        Assert.Equal(originalInclude, File.ReadAllText(include));
+        Assert.Equal(originalInclude, File.ReadAllText(include + ".whynoteq-original-backup"));
+    }
+
+    [Fact]
+    public void FailedMainConfigUpdateRemovesNewIncludeFile()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        File.WriteAllText(main, "Device: all\n");
+        Directory.CreateDirectory(main + ".whynoteq.tmp");
+
+        Assert.ThrowsAny<IOException>(() => ConfigFileManager.Apply(folder.Path, "# generated\n"));
+
+        Assert.Equal("Device: all\n", File.ReadAllText(main));
+        Assert.False(File.Exists(include));
+    }
+
+    private static int CountIncludeLines(string text) =>
+        text.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Count(line => line.Trim().Equals("Include: WhynotEQ.txt", StringComparison.OrdinalIgnoreCase));
+
+    private sealed class TemporaryDirectory : IDisposable
+    {
+        public TemporaryDirectory()
+        {
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "WhynotEQ-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path);
+        }
+
+        public string Path { get; }
+
+        public void Dispose() => Directory.Delete(Path, recursive: true);
+    }
+}
