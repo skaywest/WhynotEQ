@@ -1,51 +1,63 @@
 # WhynotEQ
 
-A Windows system equalizer with a custom blue interface. The intended product is a **standalone DSP + Windows Audio Processing Object (APO)**. Equalizer APO is not part of the target architecture.
+A standalone Windows system equalizer with a custom blue interface. The target architecture is a **virtual audio endpoint + user-mode audio passthrough engine + native DSP**.
 
 ## Project status
 
-**Architecture migration in progress. Do not use the current v0.1 executable to apply audio settings.** The existing WPF prototype still contains the old Equalizer APO configuration writer. During migration, its Apply/Bypass actions are being disabled so this legacy code cannot modify an Equalizer APO installation.
+**Architecture migration in progress. Do not use the current v0.1 executable to apply audio settings.** The existing WPF prototype still contains the old Equalizer APO configuration writer. Its Apply/Bypass actions are disabled while that legacy backend is being replaced.
 
-The current CI success only proves that the legacy WPF project and its unit tests build. It does not prove that a standalone APO exists or that system audio is being processed by WhynotEQ.
+The native DSP core has been added and its Windows CI build/tests have passed on commit `f4e7aeaabb0fd373241eb0d88e928b34f9033d0b`. This validates the DSP test target only; it does not mean a virtual driver or working system audio path exists yet.
 
 ## Target architecture
 
-- A native C++ DSP core, shared by the APO and tested independently.
-- A native Windows APO COM component that processes audio inside the Windows audio engine.
-- The WPF app remains the control panel and edits WhynotEQ settings; it does not process or reroute audio itself.
-- No Equalizer APO, VB-CABLE, virtual audio endpoint, game injection, overlay, input hooks, custom kernel-mode audio driver, Windows service, or scheduled task.
-- No blocking work, file I/O, locks, heap allocations, or UI calls on the APO real-time processing path.
-- Install/uninstall must be explicit, reversible, and use a correctly packaged Windows component. The APO must fail safely to pass-through if settings are unavailable or invalid.
+- A custom Windows virtual playback endpoint (WDK-based driver package) appears as a selectable Windows output device.
+- The user selects **WhynotEQ Virtual Audio** as the Windows default output. WhynotEQ then forwards processed audio to the selected physical output (Realtek, USB, Bluetooth, HDMI, etc.).
+- A user-mode audio engine captures the virtual endpoint stream, runs the native C++ DSP, and renders it to the chosen physical endpoint.
+- The WPF app remains the control panel for EQ, presets, output selection, bypass, status and diagnostics.
+- The existing native DSP core is shared by the audio engine; it must remain independent of UI and device APIs.
+- No Equalizer APO, VB-CABLE or other third-party virtual cable, game injection, overlays, input hooks, or game-process interaction.
+- The driver is the only kernel-mode component. DSP and UI stay in user mode. The driver should be as small and close to a standard virtual audio transport as possible.
+- The audio engine must use bounded real-time processing: no unbounded work, blocking locks, disk I/O or UI calls in the audio callback.
+- If the engine stops or the physical output becomes unavailable, WhynotEQ must report the failure clearly and provide a safe recovery path. We must not silently claim that audio is being processed.
 
-## Important Windows deployment limitation
+## Audio routing
 
-A custom APO is a user-mode COM component, but Windows does not provide a supported global registration switch that attaches one third-party APO to every unrelated audio driver. The componentized APO model associates the APO device with a particular audio device; Microsoft explicitly documents that a componentized APO cannot be globally registered and reused by multiple different drivers.
+1. Windows applications send shared-mode playback audio to the WhynotEQ virtual endpoint.
+2. The virtual driver exposes the stream to the user-mode audio engine.
+3. The engine captures buffers, converts only supported formats as needed, and runs the DSP.
+4. The engine renders the processed stream to the selected physical output using WASAPI.
+5. The user can bypass DSP without changing the selected physical output.
 
-Therefore, initial support must target a specific, tested playback-device driver/package. Wider support may require separate compatible extension packages for additional device families. We will not modify arbitrary vendor driver INF files automatically, replace the user's audio driver, or claim universal Realtek/USB/Bluetooth support.
-
-Windows 11 21H2 and later use the `AudioProcessingObject` INF class. Windows 10 uses `SoftwareComponent` and has separate packaging requirements. The first native deployment milestone will target Windows 11 x64; Windows 10 support is a separate packaging milestone, not an assumption.
+The first prototype will prioritize shared-mode PCM playback. Exclusive-mode streams, protected content, spatial audio, encoded bitstreams and every unusual format are not assumed to work until explicitly tested. We will not promise bit-perfect output or zero latency.
 
 ## Development milestones
 
-1. **DSP core:** portable C++ biquad engine, 10-band graphic EQ, preamp, five parametric peaking filters, stable parameter validation, deterministic tests.
-2. **APO shell:** COM activation, format negotiation, lock/unlock lifecycle, real-time-safe processing, channel/sample-format handling, pass-through fallback.
-3. **Settings bridge:** validated configuration exchange between WPF and APO without blocking or file access in the real-time callback; safe update semantics.
-4. **Device integration:** one explicitly supported Windows 11 playback device, using a componentized APO package based on Microsoft's documented model and samples.
-5. **Installer and recovery:** signed package strategy, install/uninstall, restore previous device configuration, diagnostics and clear rollback.
-6. **Hardware validation:** actual playback tests, device switching, sleep/resume, sample rates, channel layouts, latency and CPU measurement on a real PC.
+1. **DSP core:** native C++ biquad engine, 10-band graphic EQ, preamp, five parametric filters and deterministic tests.
+2. **Audio-engine prototype:** WASAPI capture/render loop with explicit endpoint selection, format negotiation, bounded buffers, drift handling, underrun/overrun reporting and clean shutdown.
+3. **Virtual endpoint:** WDK-based virtual audio driver package, device enumeration, supported formats, installation/uninstallation and rollback.
+4. **End-to-end routing:** Windows default output → WhynotEQ virtual endpoint → DSP → physical output, with bypass and recovery tests.
+5. **WPF integration:** live parameter updates, presets, output selector, processing state and diagnostics.
+6. **Performance and compatibility:** measure latency, CPU, memory, stability, sleep/resume, device changes, sample-rate changes, Bluetooth and game workloads on real hardware.
+7. **Installer and signing:** properly signed driver package, explicit consent, clean uninstall and restoration of the previous default output.
 
 ## Existing prototype
 
 The current `src/WhynotEQ` WPF application contains the visual EQ, preset management, response-curve display and legacy Equalizer APO writer. The UI and preset model may be reused, but the configuration writer and all Equalizer APO-specific settings/diagnostics must be removed before the app can be called standalone.
 
+## Important trade-offs
+
+A virtual-endpoint design is more independent of the physical audio driver's APO registration, but it introduces a driver installation and an always-running user-mode audio transport while processing is enabled. The user must select WhynotEQ as the Windows playback device (or explicitly enable a supported automatic default-device switch). The engine must remain running to forward sound. A crash or shutdown can interrupt playback, so recovery and clear status are release blockers.
+
+The driver will require WDK-based development, package validation and appropriate signing for normal installation. Test-signing mode is not an acceptable end-user deployment strategy.
+
 ## Build status
 
-The old WPF prototype has a passing Windows CI build. Native APO code, its INF package, signing, installation and actual audio processing are **not implemented yet**. A successful compile or DSP unit test will never be described as proof of working system audio.
+The native DSP library and its test target build successfully in CI on the recorded commit above. The virtual driver, WASAPI audio engine, routing, settings bridge, installer/signing and actual end-to-end playback are **not implemented yet**. The current CI artifact is not a usable WhynotEQ audio product.
 
 ## References
 
-- [Microsoft: Audio Processing Object Architecture](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processing-object-architecture)
-- [Microsoft: Implementing Audio Processing Objects](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/implementing-audio-processing-objects)
-- [Microsoft: Deploying Audio Processing Objects](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/deploying-audio-processing-objects)
-- [Microsoft Windows Driver Samples: SysVAD APO](https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad/APO)
-
+- [FxSound application and DSP source](https://github.com/fxsound2/fxsound-app)
+- [FxSound virtual audio driver source](https://github.com/fxsound2/fxsound-driver)
+- [Microsoft: Virtual Audio Devices](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/virtual-audio-devices)
+- [Microsoft: WASAPI](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi)
+- [Microsoft: SysVAD audio driver sample](https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad)
