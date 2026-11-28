@@ -64,6 +64,18 @@ namespace
         Require(!eq.IsConfigured(), "invalid configuration does not arm processing");
     }
 
+    void TestLowSampleRateSkipsUnreachableBands()
+    {
+        whynoteq::dsp::Equalizer eq;
+        whynoteq::dsp::Parameters parameters{};
+        Require(eq.Configure(parameters, 8000.0, 1), "8 kHz stream accepts only reachable graphic bands");
+
+        std::vector<float> samples(256, 0.25F);
+        eq.Process(samples.data(), 256);
+        for (float sample : samples)
+            Require(std::isfinite(sample), "low-rate processing remains finite");
+    }
+
     void TestChannelIsolation()
     {
         whynoteq::dsp::Equalizer eq;
@@ -93,6 +105,7 @@ int main()
     TestFlatIsPassThrough();
     TestGraphicBandBoost();
     TestInvalidConfigurationRejected();
+    TestLowSampleRateSkipsUnreachableBands();
     TestChannelIsolation();
     std::cout << "All WhynotEQ DSP tests passed.\n";
     return 0;
