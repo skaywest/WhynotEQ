@@ -104,7 +104,30 @@
                 </Grid>
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="BandPanel"/>
+                    <StackPanel>
+                        <StackPanel x:Name="BandPanel"/>
+                        <Expander Header="PARAMETRIC EQ — 5 PEAKING FILTERS" Foreground="#55B9FF"
+                                  Background="#0E1928" BorderBrush="#29435E" BorderThickness="1"
+                                  Padding="10" Margin="0,18,0,8">
+                            <StackPanel>
+                                <TextBlock Text="Enable a filter and set its center frequency, gain and Q. Frequency: 20–20000 Hz; Gain: −12 to +12 dB; Q: 0.1–10."
+                                           Foreground="#8FA8C2" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="FILTER" Foreground="#8FA8C2" FontSize="10"/>
+                                    <TextBlock Grid.Column="1" Text="FREQUENCY (Hz)" Foreground="#8FA8C2" FontSize="10"/>
+                                    <TextBlock Grid.Column="2" Text="GAIN (dB)" Foreground="#8FA8C2" FontSize="10"/>
+                                    <TextBlock Grid.Column="3" Text="Q" Foreground="#8FA8C2" FontSize="10"/>
+                                </Grid>
+                                <StackPanel x:Name="ParametricPanel"/>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>
