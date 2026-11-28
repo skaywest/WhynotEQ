@@ -132,7 +132,7 @@ public sealed class EqualizerLogicTests
     [Fact]
     public void ScopeNoticeWarnsWhenOtherIncludeFilesMayChangeScope()
     {
-        string config = "Device: all\\nChannel: all\\nStage: post-mix\\nInclude: presets\\\\headphones.txt\\n";
+        string config = "Device: all\nChannel: all\nStage: post-mix\nInclude: presets\\headphones.txt\n";
 
         string notice = MainWindow.GetConfigurationScopeNotice(config);
 
