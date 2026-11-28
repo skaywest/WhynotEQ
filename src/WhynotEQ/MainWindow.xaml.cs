@@ -299,12 +299,22 @@ public partial class MainWindow : Window
             string? settingsWarning = null;
             try { SaveSettings(); }
             catch (Exception settingsException) { settingsWarning = $" Settings were applied, but preferences could not be saved: {settingsException.Message}"; }
+            double conservativeBoost = bypass
+                ? 0
+                : Math.Max(0, _gains.Max()) + _parametricFilters
+                    .Where(filter => filter.Enabled)
+                    .Sum(filter => Math.Max(0, filter.Gain));
+            bool clippingRisk = !bypass && _preamp + conservativeBoost > 0.1;
+            string clippingWarning = clippingRisk
+                ? $" Potential clipping risk: consider lowering Preamp by at least {(_preamp + conservativeBoost).ToString("0.0", CultureInfo.InvariantCulture)} dB."
+                : string.Empty;
+
             StatusText.Text = (bypass
                 ? "WhynotEQ bypassed. The system audio device remains unchanged."
-                : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning;
-            StatusText.Foreground = settingsWarning is null
-                ? (Brush)FindResource("AccentBrush")
-                : Brushes.Orange;
+                : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning + clippingWarning;
+            StatusText.Foreground = settingsWarning is not null || clippingRisk
+                ? Brushes.Orange
+                : (Brush)FindResource("AccentBrush");
         }
         catch (UnauthorizedAccessException)
         {
