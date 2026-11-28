@@ -151,6 +151,25 @@ public sealed class ConfigFileManagerTests
         Assert.Equal("# second generated\n", File.ReadAllText(include));
     }
 
+    [Fact]
+    public void RepeatedApplyDetectsExistingIncludeInUtf16ConfigWithoutAddingDuplicate()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        var encoding = new UnicodeEncoding(false, true);
+        string originalText = "Device: all\\r\\nInclude: WhynotEQ.txt\\r\\n";
+        File.WriteAllBytes(main, encoding.GetPreamble().Concat(new UnicodeEncoding(false, false).GetBytes(originalText)).ToArray());
+
+        ConfigFileManager.Apply(folder.Path, "# generated\\n");
+        byte[] afterFirstApply = File.ReadAllBytes(main);
+        ConfigFileManager.Apply(folder.Path, "# regenerated\\n");
+
+        string finalText = File.ReadAllText(main);
+        Assert.Equal(1, CountIncludeLines(finalText));
+        Assert.Equal(afterFirstApply, File.ReadAllBytes(main));
+        Assert.Equal("# regenerated\\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
+    }
+
     private static int CountIncludeLines(string text) =>
         text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Count(line => line.Trim().Equals("Include: WhynotEQ.txt", StringComparison.OrdinalIgnoreCase));
