@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly double[] _gains = new double[Frequencies.Length];
     private double _preamp;
     private bool _bypassed;
+    private bool _applyingPreset;
     private readonly string _settingsPath = Path.Combine(AppContext.BaseDirectory, "WhynotEQ.settings.json");
 
     public MainWindow()
@@ -87,6 +88,8 @@ public partial class MainWindow : Window
             {
                 _gains[index] = Math.Round(args.NewValue, 1);
                 value.Text = FormatGain(_gains[index]);
+                if (!_applyingPreset && PresetCombo is not null && PresetCombo.SelectedIndex >= 0)
+                    PresetCombo.SelectedIndex = -1;
             };
 
             BandPanel.Children.Add(row);
@@ -95,6 +98,30 @@ public partial class MainWindow : Window
 
     private static string FormatGain(double value) =>
         $"{(value > 0 ? "+" : string.Empty)}{value.ToString("0.0", CultureInfo.InvariantCulture)} dB";
+
+    private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (BandPanel is null || sender is not ComboBox combo || combo.SelectedIndex < 0)
+            return;
+
+        double[] gains = combo.SelectedIndex switch
+        {
+            0 => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            1 => [4, 3, 2, 1, 0, 0, 0, 0, 0, 0],
+            2 => [-4, -3, -2, -1, 0, 0, 0, 0, 0, 0],
+            3 => [-2, -1, 0, 1, 2, 2, 1, 0, 0, 0],
+            4 => [0, 0, 0, 0, 0, 0, 1, 2, 3, 3],
+            5 => [-4, -3, -2, 0, 1, 2, 3, 4, 3, 1],
+            _ => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        };
+
+        _applyingPreset = true;
+        Array.Copy(gains, _gains, _gains.Length);
+        BuildBandControls();
+        _applyingPreset = false;
+        StatusText.Text = $"Preset selected: {((ComboBoxItem)combo.SelectedItem).Content}. Click Apply settings to send it to Equalizer APO.";
+        StatusText.Foreground = (Brush)FindResource("MutedBrush");
+    }
 
     private void PreampSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
