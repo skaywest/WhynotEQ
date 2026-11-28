@@ -151,11 +151,11 @@ public partial class MainWindow : Window
             row.Children.Add(q);
 
             _parametricControls.Add((enabled, frequency, gain, q));
-            frequency.TextChanged += (_, _) => RenderResponseGraph();
-            gain.TextChanged += (_, _) => RenderResponseGraph();
-            q.TextChanged += (_, _) => RenderResponseGraph();
-            enabled.Checked += (_, _) => RenderResponseGraph();
-            enabled.Unchecked += (_, _) => RenderResponseGraph();
+            frequency.TextChanged += (_, _) => { MarkBuiltInPresetCustom(); RenderResponseGraph(); };
+            gain.TextChanged += (_, _) => { MarkBuiltInPresetCustom(); RenderResponseGraph(); };
+            q.TextChanged += (_, _) => { MarkBuiltInPresetCustom(); RenderResponseGraph(); };
+            enabled.Checked += (_, _) => { MarkBuiltInPresetCustom(); RenderResponseGraph(); };
+            enabled.Unchecked += (_, _) => { MarkBuiltInPresetCustom(); RenderResponseGraph(); };
             ParametricPanel.Children.Add(row);
         }
 
@@ -177,6 +177,7 @@ public partial class MainWindow : Window
 
     private void ReadParametricControls()
     {
+        var parsed = new ParametricFilter[_parametricControls.Count];
         for (int i = 0; i < _parametricControls.Count; i++)
         {
             var controls = _parametricControls[i];
@@ -192,10 +193,21 @@ public partial class MainWindow : Window
             if (!double.IsFinite(q) || q < 0.1 || q > 10)
                 throw new InvalidOperationException($"PEQ {i + 1}: Q must be a finite number between 0.1 and 10.");
 
-            _parametricFilters[i].Enabled = controls.Enabled.IsChecked == true;
-            _parametricFilters[i].Frequency = frequency;
-            _parametricFilters[i].Gain = gain;
-            _parametricFilters[i].Q = q;
+            parsed[i] = new ParametricFilter
+            {
+                Enabled = controls.Enabled.IsChecked == true,
+                Frequency = frequency,
+                Gain = gain,
+                Q = q
+            };
+        }
+
+        for (int i = 0; i < parsed.Length; i++)
+        {
+            _parametricFilters[i].Enabled = parsed[i].Enabled;
+            _parametricFilters[i].Frequency = parsed[i].Frequency;
+            _parametricFilters[i].Gain = parsed[i].Gain;
+            _parametricFilters[i].Q = parsed[i].Q;
         }
     }
 
@@ -685,6 +697,7 @@ public partial class MainWindow : Window
         _preamp = Math.Round(e.NewValue, 1);
         if (PreampValue is not null)
             PreampValue.Text = FormatGain(_preamp);
+        MarkBuiltInPresetCustom();
         RenderResponseGraph();
     }
 
@@ -942,12 +955,12 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        try
-        {
-            ReadParametricControls();
-            SaveSettings();
-        }
-        catch { /* Portable settings are best-effort if the folder is read-only or fields are invalid. */ }
+        try { ReadParametricControls(); }
+        catch { /* Keep the last valid PEQ values if the user closes with an invalid edit in progress. */ }
+
+        try { SaveSettings(); }
+        catch { /* Portable settings are best-effort if the folder is read-only. */ }
+
         base.OnClosed(e);
     }
 
