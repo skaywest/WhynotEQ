@@ -4,7 +4,7 @@ A lightweight, portable Windows system equalizer with a custom blue interface.
 
 ## Current status
 
-**Early prototype (v0.1 development).** The initial WPF interface and Equalizer APO configuration writer are on the `dev` branch. The first CI build will validate compilation and produce a portable Windows x64 ZIP.
+**Early prototype (v0.1 development).** The WPF interface and Equalizer APO configuration writer are on the `dev` branch. Windows x64 publishing and ZIP packaging have passed GitHub Actions. This confirms compilation and packaging only; audio-path behavior still requires testing on a Windows PC with Equalizer APO installed.
 
 ## Audio architecture
 
