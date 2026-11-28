@@ -152,7 +152,7 @@ public partial class MainWindow : Window
             File.Move(includeTempPath, includePath, overwrite: true);
 
             bool includeAlreadyPresent = mainText
-                .Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase));
 
             if (!includeAlreadyPresent)
@@ -160,7 +160,7 @@ public partial class MainWindow : Window
                 string backupPath = mainConfig + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
                 File.Copy(mainConfig, backupPath, overwrite: false);
 
-                string separator = mainText.Length == 0 || mainText.EndsWith('\\n')
+                string separator = mainText.Length == 0 || mainText.EndsWith('\n')
                     ? string.Empty
                     : Environment.NewLine;
                 string updatedMainConfig = mainText + separator + Environment.NewLine
