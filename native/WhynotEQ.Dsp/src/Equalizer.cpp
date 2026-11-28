@@ -84,6 +84,10 @@ namespace whynoteq::dsp
         std::array<Coefficients, SectionCount> next{};
         for (std::size_t i = 0; i < GraphicFrequenciesHz.size(); ++i)
         {
+            // Bands above the current Nyquist limit are inert at this sample rate.
+            if (GraphicFrequenciesHz[i] > sampleRate * 0.49)
+                continue;
+
             if (!MakePeaking(sampleRate, GraphicFrequenciesHz[i],
                 parameters.graphicGainDb[i], 1.0, next[i]))
             {
@@ -95,7 +99,7 @@ namespace whynoteq::dsp
         for (std::size_t i = 0; i < parameters.parametric.size(); ++i)
         {
             const auto& filter = parameters.parametric[i];
-            if (!IsFiniteInRange(filter.frequencyHz, MinFrequency, std::min(MaxFrequency, sampleRate * 0.49)) ||
+            if (!IsFiniteInRange(filter.frequencyHz, MinFrequency, MaxFrequency) ||
                 !IsFiniteInRange(filter.gainDb, MinGainDb, MaxGainDb) ||
                 !IsFiniteInRange(filter.q, MinQ, MaxQ))
             {
@@ -105,8 +109,9 @@ namespace whynoteq::dsp
 
             if (filter.enabled)
             {
-                if (!MakePeaking(sampleRate, filter.frequencyHz, filter.gainDb, filter.q,
-                    next[GraphicFrequenciesHz.size() + i]))
+                if (filter.frequencyHz > sampleRate * 0.49 ||
+                    !MakePeaking(sampleRate, filter.frequencyHz, filter.gainDb, filter.q,
+                        next[GraphicFrequenciesHz.size() + i]))
                 {
                     configured_ = false;
                     return false;
