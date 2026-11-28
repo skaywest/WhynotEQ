@@ -124,9 +124,8 @@ public partial class MainWindow : Window
 
     private void BypassButton_Click(object sender, RoutedEventArgs e)
     {
-        _bypassed = !_bypassed;
-        UpdateModeLabel();
-        ApplyConfiguration(_bypassed);
+        bool requestedBypass = !_bypassed;
+        ApplyConfiguration(requestedBypass);
     }
 
     private void ApplyConfiguration(bool bypass)
@@ -145,12 +144,19 @@ public partial class MainWindow : Window
             string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
             const string includeLine = "Include: WhynotEQ.txt";
 
-            // Preserve any existing file with this name before WhynotEQ replaces it.
-            // This also protects a pre-existing include that happens to use our filename.
+            // Preserve a pre-existing file with this name, but do not create a new backup
+            // every time WhynotEQ updates its own previously generated include.
             if (File.Exists(includePath))
             {
-                string includeBackupPath = includePath + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
-                File.Copy(includePath, includeBackupPath, overwrite: false);
+                string existingInclude = File.ReadAllText(includePath, Encoding.UTF8);
+                bool wasGeneratedByWhynotEq = existingInclude.StartsWith(
+                    "# WhynotEQ generated settings.",
+                    StringComparison.Ordinal);
+                if (!wasGeneratedByWhynotEq)
+                {
+                    string includeBackupPath = includePath + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
+                    File.Copy(includePath, includeBackupPath, overwrite: false);
+                }
             }
 
             // Write our dedicated include first. If this fails, the user's main config is untouched.
