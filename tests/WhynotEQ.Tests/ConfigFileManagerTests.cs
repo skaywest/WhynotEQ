@@ -40,6 +40,7 @@ public sealed class ConfigFileManagerTests
         Assert.Equal("# second\n", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt")));
         Assert.Contains("no WhynotEQ.txt existed", File.ReadAllText(Path.Combine(folder.Path, "WhynotEQ.txt.whynoteq-original-backup")));
         Assert.Single(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*"));
+        Assert.Equal("# first\n", File.ReadAllText(Directory.GetFiles(folder.Path, "WhynotEQ.txt.whynoteq-backup-*").Single()));
     }
 
     [Fact]
@@ -128,6 +129,26 @@ public sealed class ConfigFileManagerTests
         Assert.True(updated.AsSpan(0, original.Length).SequenceEqual(original));
         Assert.Equal(original, File.ReadAllBytes(Directory.GetFiles(folder.Path, "config.txt.whynoteq-backup-*").Single()));
         Assert.Contains("Include: WhynotEQ.txt", File.ReadAllText(main));
+    }
+
+    [Fact]
+    public void ApplyBacksUpAUserCreatedIncludeAfterTheNoOriginalMarkerWasWritten()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        File.WriteAllText(main, "Device: all\n");
+
+        ConfigFileManager.Apply(folder.Path, "# first generated\n", new DateTime(2026, 11, 28, 12, 30, 0));
+        File.WriteAllText(include, "# user edited this file\n");
+
+        ConfigFileManager.Apply(folder.Path, "# second generated\n", new DateTime(2026, 11, 28, 12, 31, 0));
+
+        Assert.Equal("# user edited this file\n",
+            File.ReadAllText(include + ".whynoteq-backup-20261128-123100"));
+        Assert.Contains("no WhynotEQ.txt existed",
+            File.ReadAllText(include + ".whynoteq-original-backup"));
+        Assert.Equal("# second generated\n", File.ReadAllText(include));
     }
 
     private static int CountIncludeLines(string text) =>
