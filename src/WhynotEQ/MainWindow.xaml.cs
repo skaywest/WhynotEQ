@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     ];
     private readonly List<(CheckBox Enabled, TextBox Frequency, TextBox Gain, TextBox Q)> _parametricControls = [];
     private readonly string _settingsPath = Path.Combine(AppContext.BaseDirectory, "WhynotEQ.settings.json");
+    private readonly string _presetsDirectory = Path.Combine(AppContext.BaseDirectory, "Presets");
 
     public MainWindow()
     {
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
         BuildBandControls();
         LoadSettings();
         BuildParametricControls();
+        RefreshSavedPresets();
         UpdateModeLabel();
     }
 
@@ -213,6 +215,174 @@ public partial class MainWindow : Window
         StatusText.Foreground = (Brush)FindResource("MutedBrush");
     }
 
+    private void RefreshSavedPresets(string? selectName = null)
+    {
+        SavedPresetCombo.Items.Clear();
+        if (!Directory.Exists(_presetsDirectory))
+            return;
+
+        var presets = new List<(string Name, string Path)>();
+        foreach (string path in Directory.GetFiles(_presetsDirectory, "*.json"))
+        {
+            try
+            {
+                CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name))
+                    presets.Add((preset.Name.Trim(), path));
+            }
+            catch
+            {
+                // Ignore damaged preset files without blocking the rest of the library.
+            }
+        }
+
+        foreach (var preset in presets.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            SavedPresetCombo.Items.Add(new ComboBoxItem { Content = preset.Name, Tag = preset.Path });
+
+        if (!string.IsNullOrWhiteSpace(selectName))
+        {
+            foreach (ComboBoxItem item in SavedPresetCombo.Items)
+            {
+                if (string.Equals(item.Content?.ToString(), selectName, StringComparison.OrdinalIgnoreCase))
+                {
+                    SavedPresetCombo.SelectedItem = item;
+                    PresetNameBox.Text = selectName;
+                    break;
+                }
+            }
+        }
+    }
+
+    private void SavePresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string name = PresetNameBox.Text.Trim();
+            if (name.Length == 0 || name.Length > 48 || name.Any(char.IsControl))
+                throw new InvalidOperationException("Enter a preset name between 1 and 48 characters.");
+
+            ReadParametricControls();
+            Directory.CreateDirectory(_presetsDirectory);
+
+            string? existingPath = null;
+            foreach (string path in Directory.GetFiles(_presetsDirectory, "*.json"))
+            {
+                try
+                {
+                    CustomPreset? existing = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    if (string.Equals(existing?.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        existingPath = path;
+                        break;
+                    }
+                }
+                catch { }
+            }
+
+            if (existingPath is not null &&
+                MessageBox.Show(this, $"A preset named \"{name}\" already exists. Replace it?",
+                    "WhynotEQ", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            string presetPath = existingPath ?? Path.Combine(_presetsDirectory, $"{Guid.NewGuid():N}.json");
+            var preset = new CustomPreset
+            {
+                Name = name,
+                Preamp = _preamp,
+                Gains = _gains.ToArray(),
+                ParametricFilters = _parametricFilters.Select(filter => new ParametricFilter
+                {
+                    Enabled = filter.Enabled,
+                    Frequency = filter.Frequency,
+                    Gain = filter.Gain,
+                    Q = filter.Q
+                }).ToArray()
+            };
+
+            string tempPath = presetPath + ".tmp";
+            File.WriteAllText(tempPath,
+                JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+            File.Move(tempPath, presetPath, overwrite: true);
+            RefreshSavedPresets(name);
+            StatusText.Text = $"Preset \"{name}\" saved in the portable Presets folder. Click Apply settings to send it to Equalizer APO.";
+            StatusText.Foreground = (Brush)FindResource("AccentBrush");
+        }
+        catch (Exception ex)
+        {
+            SetError(ex.Message);
+        }
+    }
+
+    private void LoadPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (SavedPresetCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string path || !File.Exists(path))
+                throw new InvalidOperationException("Select a saved preset first.");
+
+            CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+            if (preset is null || preset.Gains is not { Length: 10 })
+                throw new InvalidOperationException("This preset file is invalid or incomplete.");
+
+            _preamp = ClampFinite(preset.Preamp, -12, 12, 0);
+            PreampSlider.Value = _preamp;
+            for (int i = 0; i < _gains.Length; i++)
+                _gains[i] = ClampFinite(preset.Gains[i], -12, 12, 0);
+
+            if (preset.ParametricFilters is { Length: 5 })
+            {
+                for (int i = 0; i < _parametricFilters.Length; i++)
+                {
+                    ParametricFilter? saved = preset.ParametricFilters[i];
+                    if (saved is null)
+                        continue;
+                    _parametricFilters[i].Enabled = saved.Enabled;
+                    _parametricFilters[i].Frequency = ClampFinite(saved.Frequency, 20, 20000, _parametricFilters[i].Frequency);
+                    _parametricFilters[i].Gain = ClampFinite(saved.Gain, -12, 12, 0);
+                    _parametricFilters[i].Q = ClampFinite(saved.Q, 0.1, 10, 1);
+                }
+            }
+
+            _applyingPreset = true;
+            BuildBandControls();
+            _applyingPreset = false;
+            BuildParametricControls();
+            PresetCombo.SelectedIndex = -1;
+            PresetNameBox.Text = preset.Name;
+            StatusText.Text = $"Preset \"{preset.Name}\" loaded. Click Apply settings to activate it in Equalizer APO.";
+            StatusText.Foreground = (Brush)FindResource("AccentBrush");
+        }
+        catch (Exception ex)
+        {
+            _applyingPreset = false;
+            SetError(ex.Message);
+        }
+    }
+
+    private void DeletePresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (SavedPresetCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string path || !File.Exists(path))
+                throw new InvalidOperationException("Select a saved preset first.");
+
+            string name = item.Content?.ToString() ?? Path.GetFileNameWithoutExtension(path);
+            if (MessageBox.Show(this, $"Delete preset \"{name}\"?", "WhynotEQ",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+
+            File.Delete(path);
+            RefreshSavedPresets();
+            StatusText.Text = $"Preset \"{name}\" deleted.";
+            StatusText.Foreground = (Brush)FindResource("MutedBrush");
+        }
+        catch (Exception ex)
+        {
+            SetError(ex.Message);
+        }
+    }
+
     private void PreampSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         _preamp = Math.Round(e.NewValue, 1);
@@ -320,7 +490,7 @@ public partial class MainWindow : Window
             StatusText.Text = (bypass
                 ? "WhynotEQ bypassed. The system audio device remains unchanged."
                 : "Settings applied. Equalizer APO must be enabled for this playback device.") + settingsWarning + clippingWarning + scopeNotice;
-            StatusText.Foreground = settingsWarning is not null || clippingRisk
+            StatusText.Foreground = settingsWarning is not null || clippingRisk || scopeNotice.Length > 0
                 ? Brushes.Orange
                 : (Brush)FindResource("AccentBrush");
         }
@@ -491,6 +661,16 @@ public partial class MainWindow : Window
         public double Frequency { get; set; } = 1000;
         public double Gain { get; set; }
         public double Q { get; set; } = 1;
+    }
+
+    private sealed class CustomPreset
+    {
+        public CustomPreset() { }
+
+        public string Name { get; set; } = string.Empty;
+        public double Preamp { get; set; }
+        public double[]? Gains { get; set; } = new double[10];
+        public ParametricFilter[]? ParametricFilters { get; set; } = [];
     }
 
     private sealed class AppSettings
