@@ -1,0 +1,40 @@
+name: Build WhynotEQ
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "src/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish portable Windows x64
+        run: dotnet publish .\src\WhynotEQ\WhynotEQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\artifacts\WhynotEQ-win-x64
+
+      - name: Package ZIP
+        shell: pwsh
+        run: Compress-Archive -Path .\artifacts\WhynotEQ-win-x64\* -DestinationPath .\artifacts\WhynotEQ-win-x64.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhynotEQ-win-x64
+          path: artifacts/WhynotEQ-win-x64.zip
+          if-no-files-found: error
