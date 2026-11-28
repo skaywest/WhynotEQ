@@ -544,6 +544,119 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void ValidateCustomPreset(CustomPreset preset)
+    {
+        if (string.IsNullOrWhiteSpace(preset.Name) || preset.Name.Trim().Length > 48 ||
+            preset.Name.Any(char.IsControl))
+            throw new InvalidOperationException("Preset name must contain 1–48 printable characters.");
+        if (!double.IsFinite(preset.Preamp) || preset.Preamp < -12 || preset.Preamp > 12)
+            throw new InvalidOperationException("Preset preamp must be between -12 and +12 dB.");
+        if (preset.Gains is not { Length: 10 } ||
+            preset.Gains.Any(value => !double.IsFinite(value) || value < -12 || value > 12))
+            throw new InvalidOperationException("Preset must contain 10 valid graphic EQ gains between -12 and +12 dB.");
+        if (preset.ParametricFilters is not { Length: 5 })
+            throw new InvalidOperationException("Preset must contain exactly five parametric filter slots.");
+
+        foreach (ParametricFilter? filter in preset.ParametricFilters)
+        {
+            if (filter is null ||
+                !double.IsFinite(filter.Frequency) || filter.Frequency < 20 || filter.Frequency > 20000 ||
+                !double.IsFinite(filter.Gain) || filter.Gain < -12 || filter.Gain > 12 ||
+                !double.IsFinite(filter.Q) || filter.Q < 0.1 || filter.Q > 10)
+                throw new InvalidOperationException("Preset contains an invalid PEQ filter. Check frequency, gain and Q values.");
+        }
+    }
+
+    private void ImportPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Import WhynotEQ preset",
+                Filter = "WhynotEQ preset (*.json)|*.json|JSON files (*.json)|*.json",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(dialog.FileName));
+            if (preset is null)
+                throw new InvalidOperationException("The selected file is not a valid WhynotEQ preset.");
+            ValidateCustomPreset(preset);
+            preset.Name = preset.Name.Trim();
+
+            Directory.CreateDirectory(_presetsDirectory);
+            string? existingPath = null;
+            foreach (string path in Directory.GetFiles(_presetsDirectory, "*.json"))
+            {
+                try
+                {
+                    CustomPreset? existing = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    if (string.Equals(existing?.Name?.Trim(), preset.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        existingPath = path;
+                        break;
+                    }
+                }
+                catch { }
+            }
+
+            if (existingPath is not null &&
+                MessageBox.Show(this, $"A preset named \"{preset.Name}\" already exists. Replace it?",
+                    "WhynotEQ", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            string targetPath = existingPath ?? Path.Combine(_presetsDirectory, $"{Guid.NewGuid():N}.json");
+            string tempPath = targetPath + ".tmp";
+            File.WriteAllText(tempPath,
+                JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+            File.Move(tempPath, targetPath, overwrite: true);
+            RefreshSavedPresets(preset.Name);
+            StatusText.Text = $"Preset \"{preset.Name}\" imported. Load it and click Apply settings to activate it.";
+            StatusText.Foreground = (Brush)FindResource("AccentBrush");
+        }
+        catch (Exception ex)
+        {
+            SetError($"Preset import failed: {ex.Message}");
+        }
+    }
+
+    private void ExportPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (SavedPresetCombo.SelectedItem is not ComboBoxItem item ||
+                item.Tag is not string sourcePath || !File.Exists(sourcePath))
+                throw new InvalidOperationException("Select a saved preset to export.");
+
+            string presetName = item.Content?.ToString() ?? "WhynotEQ preset";
+            string safeName = string.Concat(presetName.Select(character =>
+                Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Export WhynotEQ preset",
+                Filter = "WhynotEQ preset (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                FileName = safeName + ".json",
+                OverwritePrompt = true
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            File.Copy(sourcePath, dialog.FileName, overwrite: true);
+            StatusText.Text = $"Preset \"{presetName}\" exported.";
+            StatusText.Foreground = (Brush)FindResource("AccentBrush");
+        }
+        catch (Exception ex)
+        {
+            SetError($"Preset export failed: {ex.Message}");
+        }
+    }
+
     private void DeletePresetButton_Click(object sender, RoutedEventArgs e)
     {
         try
