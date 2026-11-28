@@ -16,7 +16,8 @@ The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: Why
 
 - 10-band graphic EQ (31 Hz to 16 kHz).
 - Built-in presets: Flat, Bass Boost, Bass Cut, Vocal Clarity, Treble Boost, and Gaming / Footsteps. Presets change the on-screen EQ curve; click Apply settings to write them to Equalizer APO.
-- Save, load, replace and delete named custom presets. Presets store the graphic EQ, preamp and all five parametric filters as JSON files in a portable `Presets` folder beside the executable.
+- Save, load, replace, delete, import and export named custom presets. Presets store the graphic EQ, preamp and all five parametric filters as JSON files in a portable `Presets` folder beside the executable; imported files are validated before being accepted.
+- Live estimated frequency-response graph for the combined Graphic EQ, PEQ and preamp. The curve is an approximation for visualization, not a measurement of the audio device or Equalizer APO output.
 - Five-band parametric EQ with independently enabled peaking filters (20–20000 Hz, ±12 dB, Q 0.1–10).
 - Preamp control with a conservative post-apply clipping-headroom warning when positive EQ boosts may exceed available headroom.
 - Apply and bypass controls.
