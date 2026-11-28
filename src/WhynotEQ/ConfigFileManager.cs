@@ -18,6 +18,7 @@ internal static class ConfigFileManager
             throw new FileNotFoundException("config.txt was not found. Install Equalizer APO and enable it for your playback device with its Configurator first.", mainConfig);
 
         string includePath = Path.Combine(directory, "WhynotEQ.txt");
+        byte[] previousMainBytes = File.ReadAllBytes(mainConfig);
         string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
         bool includeAlreadyPresent = MainWindow.HasIncludeDirective(mainText, IncludeLine);
         bool includeExisted = File.Exists(includePath);
@@ -53,14 +54,8 @@ internal static class ConfigFileManager
 
             if (!includeAlreadyPresent)
             {
-                string separator = mainText.Length == 0 || mainText.EndsWith('\n')
-                    ? string.Empty
-                    : Environment.NewLine;
-                string updatedMainConfig = mainText + separator + Environment.NewLine
-                    + "# Added by WhynotEQ" + Environment.NewLine
-                    + IncludeLine + Environment.NewLine;
-
-                File.WriteAllText(mainTempPath, updatedMainConfig, new UTF8Encoding(false));
+                byte[] updatedMainBytes = AppendIncludePreservingEncoding(previousMainBytes);
+                File.WriteAllBytes(mainTempPath, updatedMainBytes);
                 File.Move(mainTempPath, mainConfig, overwrite: true);
             }
 
@@ -89,6 +84,68 @@ internal static class ConfigFileManager
             TryDelete(mainTempPath);
             TryDelete(includePath + ".whynoteq.rollback");
         }
+    }
+
+    // Appends only ASCII-compatible directives while retaining every original byte,
+    // including any BOM, legacy byte sequence, and existing line endings.
+    private static byte[] AppendIncludePreservingEncoding(byte[] originalBytes)
+    {
+        Encoding encoding = DetectEncoding(originalBytes, out int preambleLength);
+        string originalText = encoding.GetString(
+            originalBytes, preambleLength, originalBytes.Length - preambleLength);
+
+        string newline = originalText.Contains("\r\n", StringComparison.Ordinal)
+            ? "\r\n"
+            : originalText.Contains('\n') ? "\n"
+            : originalText.Contains('\r') ? "\r"
+            : Environment.NewLine;
+
+        bool endsWithNewline = originalText.EndsWith("\n", StringComparison.Ordinal) ||
+                               originalText.EndsWith("\r", StringComparison.Ordinal);
+        string separator = endsWithNewline ? string.Empty : newline;
+        string addition = separator + newline
+            + "# Added by WhynotEQ" + newline
+            + IncludeLine + newline;
+        byte[] additionBytes = encoding.GetBytes(addition);
+        byte[] result = new byte[originalBytes.Length + additionBytes.Length];
+        Buffer.BlockCopy(originalBytes, 0, result, 0, originalBytes.Length);
+        Buffer.BlockCopy(additionBytes, 0, result, originalBytes.Length, additionBytes.Length);
+        return result;
+    }
+
+    private static Encoding DetectEncoding(byte[] bytes, out int preambleLength)
+    {
+        // Check UTF-32 before UTF-16 because the little-endian BOMs share a prefix.
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE &&
+            bytes[2] == 0x00 && bytes[3] == 0x00)
+        {
+            preambleLength = 4;
+            return new UTF32Encoding(false, false);
+        }
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 &&
+            bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            preambleLength = 4;
+            return new UTF32Encoding(true, false);
+        }
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            preambleLength = 3;
+            return new UTF8Encoding(false);
+        }
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            preambleLength = 2;
+            return new UnicodeEncoding(false, false);
+        }
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            preambleLength = 2;
+            return new UnicodeEncoding(true, false);
+        }
+
+        preambleLength = 0;
+        return new UTF8Encoding(false);
     }
 
     private static string CreateMainBackupPath(string mainConfig, DateTime timestamp)
