@@ -6,6 +6,7 @@ namespace WhynotEQ;
 internal static class ConfigFileManager
 {
     private const string IncludeLine = "Include: WhynotEQ.txt";
+    private const string NoOriginalMarker = "# WhynotEQ backup marker:";
 
     // Returns the original main config text for scope diagnostics in the UI.
     internal static string Apply(string directory, string generatedInclude, DateTime? timestamp = null)
@@ -18,11 +19,13 @@ internal static class ConfigFileManager
             throw new FileNotFoundException("config.txt was not found. Install Equalizer APO and enable it for your playback device with its Configurator first.", mainConfig);
 
         string includePath = Path.Combine(directory, "WhynotEQ.txt");
+        DateTime backupTime = timestamp ?? DateTime.Now;
         byte[] previousMainBytes = File.ReadAllBytes(mainConfig);
         string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
         bool includeAlreadyPresent = MainWindow.HasIncludeDirective(mainText, IncludeLine);
         bool includeExisted = File.Exists(includePath);
         byte[]? previousInclude = includeExisted ? File.ReadAllBytes(includePath) : null;
+        byte[] generatedIncludeBytes = new UTF8Encoding(false).GetBytes(generatedInclude);
 
         // Create recovery copies before changing either active configuration file.
         string originalIncludeBackup = includePath + ".whynoteq-original-backup";
@@ -32,13 +35,29 @@ internal static class ConfigFileManager
                 File.Copy(includePath, originalIncludeBackup, overwrite: false);
             else
                 File.WriteAllText(originalIncludeBackup,
-                    "# WhynotEQ backup marker: no WhynotEQ.txt existed before the first apply.\n",
+                    NoOriginalMarker + " no WhynotEQ.txt existed before the first apply.\n",
                     new UTF8Encoding(false));
+        }
+        else if (includeExisted && previousInclude is not null &&
+                 !previousInclude.AsSpan().SequenceEqual(generatedIncludeBytes))
+        {
+            // The original backup may be only a marker, or the user may have edited
+            // WhynotEQ.txt since that backup was created. Preserve those newer bytes too.
+            bool originalBackupIsMarker = File.ReadAllText(originalIncludeBackup, Encoding.UTF8)
+                .StartsWith(NoOriginalMarker, StringComparison.Ordinal);
+            bool currentAlreadyCaptured = !originalBackupIsMarker &&
+                File.ReadAllBytes(originalIncludeBackup).AsSpan().SequenceEqual(previousInclude);
+
+            if (!currentAlreadyCaptured)
+            {
+                string currentBackup = CreateTimestampedBackupPath(includePath, ".whynoteq-backup-", backupTime);
+                File.Copy(includePath, currentBackup, overwrite: false);
+            }
         }
 
         if (!includeAlreadyPresent)
         {
-            string backupPath = CreateMainBackupPath(mainConfig, timestamp ?? DateTime.Now);
+            string backupPath = CreateTimestampedBackupPath(mainConfig, ".whynoteq-backup-", backupTime);
             File.Copy(mainConfig, backupPath, overwrite: false);
         }
 
@@ -48,7 +67,7 @@ internal static class ConfigFileManager
 
         try
         {
-            File.WriteAllText(includeTempPath, generatedInclude, new UTF8Encoding(false));
+            File.WriteAllBytes(includeTempPath, generatedIncludeBytes);
             File.Move(includeTempPath, includePath, overwrite: true);
             includeReplaced = true;
 
@@ -148,13 +167,13 @@ internal static class ConfigFileManager
         return new UTF8Encoding(false);
     }
 
-    private static string CreateMainBackupPath(string mainConfig, DateTime timestamp)
+    private static string CreateTimestampedBackupPath(string sourcePath, string suffix, DateTime timestamp)
     {
-        string stem = mainConfig + $".whynoteq-backup-{timestamp:yyyyMMdd-HHmmss}";
+        string stem = sourcePath + suffix + timestamp.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         string candidate = stem;
-        int suffix = 1;
+        int index = 1;
         while (File.Exists(candidate))
-            candidate = $"{stem}-{suffix++}";
+            candidate = $"{stem}-{index++}";
         return candidate;
     }
 
