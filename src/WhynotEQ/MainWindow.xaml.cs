@@ -327,55 +327,6 @@ public partial class MainWindow : Window
             ResponseCanvas.Children.Add(label);
         }
 
-        double GraphicGain(double frequency)
-        {
-            double logFrequency = Math.Log10(frequency);
-            if (frequency <= Frequencies[0]) return _gains[0];
-            if (frequency >= Frequencies[^1]) return _gains[^1];
-
-            for (int i = 0; i < Frequencies.Length - 1; i++)
-            {
-                if (frequency < Frequencies[i] || frequency > Frequencies[i + 1])
-                    continue;
-                double start = Math.Log10(Frequencies[i]);
-                double end = Math.Log10(Frequencies[i + 1]);
-                double amount = (logFrequency - start) / (end - start);
-                return _gains[i] + (_gains[i + 1] - _gains[i]) * amount;
-            }
-            return 0;
-        }
-
-        double PeakingGain(ParametricFilter filter, double frequency)
-        {
-            if (!filter.Enabled || Math.Abs(filter.Gain) < 0.0001)
-                return 0;
-
-            const double sampleRate = 48000;
-            double a = Math.Pow(10, filter.Gain / 40.0);
-            double omega = 2 * Math.PI * filter.Frequency / sampleRate;
-            double alpha = Math.Sin(omega) / (2 * filter.Q);
-            double cos = Math.Cos(omega);
-            double b0 = 1 + alpha * a;
-            double b1 = -2 * cos;
-            double b2 = 1 - alpha * a;
-            double a0 = 1 + alpha / a;
-            double a1 = -2 * cos;
-            double a2 = 1 - alpha / a;
-            double w = 2 * Math.PI * frequency / sampleRate;
-            double cos1 = Math.Cos(w);
-            double sin1 = Math.Sin(w);
-            double cos2 = Math.Cos(2 * w);
-            double sin2 = Math.Sin(2 * w);
-            double numeratorReal = b0 + b1 * cos1 + b2 * cos2;
-            double numeratorImag = -b1 * sin1 - b2 * sin2;
-            double denominatorReal = a0 + a1 * cos1 + a2 * cos2;
-            double denominatorImag = -a1 * sin1 - a2 * sin2;
-            double numerator = Math.Sqrt(numeratorReal * numeratorReal + numeratorImag * numeratorImag);
-            double denominator = Math.Sqrt(denominatorReal * denominatorReal + denominatorImag * denominatorImag);
-            return denominator > 0 && numerator > 0
-                ? 20 * Math.Log10(numerator / denominator)
-                : 0;
-        }
 
         var curve = new System.Windows.Shapes.Polyline
         {
@@ -388,9 +339,9 @@ public partial class MainWindow : Window
         {
             double fraction = i / (double)(samples - 1);
             double frequency = 20 * Math.Pow(20000.0 / 20.0, fraction);
-            double db = _preamp + GraphicGain(frequency);
+            double db = _preamp + InterpolateGraphicGain(_gains, frequency);
             foreach (ParametricFilter filter in previewFilters)
-                db += PeakingGain(filter, frequency);
+                db += CalculatePeakingGain(filter, frequency);
             curve.Points.Add(new Point(X(frequency), Y(db)));
         }
         ResponseCanvas.Children.Add(curve);
@@ -778,14 +729,12 @@ public partial class MainWindow : Window
                 ReadParametricControls();
 
             // Write our dedicated include first. If this fails, the user's main config is untouched.
-            string generated = BuildEqualizerConfig(bypass);
+            string generated = BuildEqualizerConfig(_preamp, _gains, _parametricFilters, bypass);
             string includeTempPath = includePath + ".tmp";
             File.WriteAllText(includeTempPath, generated, new UTF8Encoding(false));
             File.Move(includeTempPath, includePath, overwrite: true);
 
-            bool includeAlreadyPresent = mainText
-                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase));
+            bool includeAlreadyPresent = HasIncludeDirective(mainText, includeLine);
 
             if (!includeAlreadyPresent)
             {
@@ -837,27 +786,43 @@ public partial class MainWindow : Window
         }
     }
 
-    private string BuildEqualizerConfig(bool bypass)
+    internal static string BuildEqualizerConfig(double preamp, IReadOnlyList<double> gains,
+        IReadOnlyList<ParametricFilter> filters, bool bypass)
     {
+        if (gains.Count != Frequencies.Length)
+            throw new ArgumentException("Graphic EQ must contain exactly ten gains.", nameof(gains));
+        if (filters.Count != 5)
+            throw new ArgumentException("PEQ must contain exactly five filter slots.", nameof(filters));
+        if (!double.IsFinite(preamp) || preamp < -12 || preamp > 12 ||
+            gains.Any(value => !double.IsFinite(value) || value < -12 || value > 12))
+            throw new ArgumentOutOfRangeException(nameof(preamp), "Preamp and graphic gains must be finite values between -12 and +12 dB.");
+        foreach (ParametricFilter filter in filters)
+        {
+            if (filter is null || !double.IsFinite(filter.Frequency) || filter.Frequency < 20 || filter.Frequency > 20000 ||
+                !double.IsFinite(filter.Gain) || filter.Gain < -12 || filter.Gain > 12 ||
+                !double.IsFinite(filter.Q) || filter.Q < 0.1 || filter.Q > 10)
+                throw new ArgumentException("PEQ contains an invalid filter.", nameof(filters));
+        }
+
         var builder = new StringBuilder();
         builder.AppendLine("# WhynotEQ generated settings. You can edit these in the app.");
         builder.AppendLine("# Bypass means this include contains no active filters.");
         if (bypass)
             return builder.ToString();
 
-        builder.AppendLine($"Preamp: {_preamp.ToString("0.0", CultureInfo.InvariantCulture)} dB");
+        builder.AppendLine($"Preamp: {preamp.ToString("0.0", CultureInfo.InvariantCulture)} dB");
         builder.Append("GraphicEQ: ");
         for (int i = 0; i < Frequencies.Length; i++)
         {
             if (i > 0) builder.Append("; ");
             builder.Append(Frequencies[i].ToString(CultureInfo.InvariantCulture));
             builder.Append(' ');
-            builder.Append(_gains[i].ToString("0.0", CultureInfo.InvariantCulture));
+            builder.Append(gains[i].ToString("0.0", CultureInfo.InvariantCulture));
         }
         builder.AppendLine();
 
         int filterNumber = 1;
-        foreach (ParametricFilter filter in _parametricFilters.Where(item => item.Enabled))
+        foreach (ParametricFilter filter in filters.Where(item => item.Enabled))
         {
             builder.AppendLine(
                 $"Filter {filterNumber++}: ON PK Fc {filter.Frequency.ToString("0.##", CultureInfo.InvariantCulture)} Hz " +
@@ -868,7 +833,71 @@ public partial class MainWindow : Window
         return builder.ToString();
     }
 
-    private static string GetConfigurationScopeNotice(string configText)
+    internal static double InterpolateGraphicGain(IReadOnlyList<double> gains, double frequency)
+    {
+        if (gains.Count != Frequencies.Length)
+            throw new ArgumentException("Graphic EQ must contain exactly ten gains.", nameof(gains));
+        if (!double.IsFinite(frequency) || frequency <= 0)
+            throw new ArgumentOutOfRangeException(nameof(frequency));
+
+        double logFrequency = Math.Log10(frequency);
+        if (frequency <= Frequencies[0]) return gains[0];
+        if (frequency >= Frequencies[^1]) return gains[^1];
+
+        for (int i = 0; i < Frequencies.Length - 1; i++)
+        {
+            if (frequency < Frequencies[i] || frequency > Frequencies[i + 1])
+                continue;
+            double start = Math.Log10(Frequencies[i]);
+            double end = Math.Log10(Frequencies[i + 1]);
+            double amount = (logFrequency - start) / (end - start);
+            return gains[i] + (gains[i + 1] - gains[i]) * amount;
+        }
+        return 0;
+    }
+
+    internal static double CalculatePeakingGain(ParametricFilter filter, double frequency, double sampleRate = 48000)
+    {
+        if (!double.IsFinite(frequency) || frequency <= 0 ||
+            !double.IsFinite(sampleRate) || sampleRate <= 0 || frequency >= sampleRate / 2)
+            throw new ArgumentOutOfRangeException(nameof(frequency));
+        if (filter is null || !double.IsFinite(filter.Frequency) || filter.Frequency <= 0 ||
+            !double.IsFinite(filter.Gain) || !double.IsFinite(filter.Q) || filter.Q <= 0)
+            throw new ArgumentException("Invalid peaking filter.", nameof(filter));
+        if (!filter.Enabled || Math.Abs(filter.Gain) < 0.0001)
+            return 0;
+
+        double a = Math.Pow(10, filter.Gain / 40.0);
+        double omega = 2 * Math.PI * filter.Frequency / sampleRate;
+        double alpha = Math.Sin(omega) / (2 * filter.Q);
+        double cos = Math.Cos(omega);
+        double b0 = 1 + alpha * a;
+        double b1 = -2 * cos;
+        double b2 = 1 - alpha * a;
+        double a0 = 1 + alpha / a;
+        double a1 = -2 * cos;
+        double a2 = 1 - alpha / a;
+        double w = 2 * Math.PI * frequency / sampleRate;
+        double cos1 = Math.Cos(w);
+        double sin1 = Math.Sin(w);
+        double cos2 = Math.Cos(2 * w);
+        double sin2 = Math.Sin(2 * w);
+        double numeratorReal = b0 + b1 * cos1 + b2 * cos2;
+        double numeratorImag = -b1 * sin1 - b2 * sin2;
+        double denominatorReal = a0 + a1 * cos1 + a2 * cos2;
+        double denominatorImag = -a1 * sin1 - a2 * sin2;
+        double numerator = Math.Sqrt(numeratorReal * numeratorReal + numeratorImag * numeratorImag);
+        double denominator = Math.Sqrt(denominatorReal * denominatorReal + denominatorImag * denominatorImag);
+        return denominator > 0 && numerator > 0
+            ? 20 * Math.Log10(numerator / denominator)
+            : 0;
+    }
+
+    internal static bool HasIncludeDirective(string configText, string includeLine) =>
+        configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => line.Trim().Equals(includeLine, StringComparison.OrdinalIgnoreCase));
+
+    internal static string GetConfigurationScopeNotice(string configText)
     {
         string? deviceScope = null;
         string? channelScope = null;
