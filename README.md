@@ -28,7 +28,7 @@ The native DSP core has been added and its Windows CI build/tests have passed on
 4. The engine renders the processed stream to the selected physical output using WASAPI.
 5. The user can bypass DSP without changing the selected physical output.
 
-The first prototype will prioritize shared-mode PCM playback. Exclusive-mode streams, protected content, spatial audio, encoded bitstreams and every unusual format are not assumed to work until explicitly tested. We will not promise bit-perfect output or zero latency.
+The first prototype will prioritize shared-mode PCM playback. The virtual driver must expose a real loopback path containing the actual rendered stream; WASAPI loopback alone does not manufacture this path. The Microsoft SysVAD sample simulates loopback with a tone and is a development reference, not a ready-made WhynotEQ transport. Exclusive-mode streams, protected content, spatial audio, encoded bitstreams and every unusual format are not assumed to work until explicitly tested. We will not promise bit-perfect output or zero latency.
 
 ## Development milestones
 
@@ -60,4 +60,6 @@ The native DSP library and its test target build successfully in CI on the recor
 - [FxSound virtual audio driver source](https://github.com/fxsound2/fxsound-driver) (architecture reference only; its repository declares AGPL-3.0 and includes a Microsoft Limited Public License file)
 - [Microsoft: Virtual Audio Devices](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/virtual-audio-devices)
 - [Microsoft: WASAPI](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi)
+- [Microsoft: WASAPI loopback recording](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording)
+- [Microsoft: Audio loopback tap-point property (Windows 11 24H2+)](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/ksproperty-audioloopback)
 - [Microsoft: SysVAD audio driver sample](https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad)
