@@ -21,7 +21,7 @@ internal static class ConfigFileManager
         string includePath = Path.Combine(directory, "WhynotEQ.txt");
         DateTime backupTime = timestamp ?? DateTime.Now;
         byte[] previousMainBytes = File.ReadAllBytes(mainConfig);
-        string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
+        string mainText = DecodeText(previousMainBytes);
         bool includeAlreadyPresent = MainWindow.HasIncludeDirective(mainText, IncludeLine);
         bool includeExisted = File.Exists(includePath);
         byte[]? previousInclude = includeExisted ? File.ReadAllBytes(includePath) : null;
@@ -130,6 +130,12 @@ internal static class ConfigFileManager
         Buffer.BlockCopy(originalBytes, 0, result, 0, originalBytes.Length);
         Buffer.BlockCopy(additionBytes, 0, result, originalBytes.Length, additionBytes.Length);
         return result;
+    }
+
+    private static string DecodeText(byte[] bytes)
+    {
+        Encoding encoding = DetectEncoding(bytes, out int preambleLength);
+        return encoding.GetString(bytes, preambleLength, bytes.Length - preambleLength);
     }
 
     private static Encoding DetectEncoding(byte[] bytes, out int preambleLength)
