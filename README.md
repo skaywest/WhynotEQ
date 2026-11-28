@@ -15,6 +15,7 @@ The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: Why
 ## Features in the prototype
 
 - 10-band graphic EQ (31 Hz to 16 kHz).
+- Built-in presets: Flat, Bass Boost, Bass Cut, Vocal Clarity, Treble Boost, and Gaming / Footsteps. Presets change the on-screen EQ curve; click Apply settings to write them to Equalizer APO.
 - Preamp control.
 - Apply and bypass controls.
 - Remembers the selected APO config folder and EQ values in `WhynotEQ.settings.json` beside the executable.
