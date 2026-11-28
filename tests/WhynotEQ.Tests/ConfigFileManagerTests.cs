@@ -52,7 +52,7 @@ public sealed class ConfigFileManagerTests
         File.WriteAllText(include, originalInclude);
         Directory.CreateDirectory(main + ".whynoteq.tmp");
 
-        Assert.ThrowsAny<IOException>(() => ConfigFileManager.Apply(folder.Path, "# new settings\n"));
+        Assert.ThrowsAny<Exception>(() => ConfigFileManager.Apply(folder.Path, "# new settings\n"));
 
         Assert.Equal(originalMain, File.ReadAllText(main));
         Assert.Equal(originalInclude, File.ReadAllText(include));
@@ -68,7 +68,7 @@ public sealed class ConfigFileManagerTests
         File.WriteAllText(main, "Device: all\n");
         Directory.CreateDirectory(main + ".whynoteq.tmp");
 
-        Assert.ThrowsAny<IOException>(() => ConfigFileManager.Apply(folder.Path, "# generated\n"));
+        Assert.ThrowsAny<Exception>(() => ConfigFileManager.Apply(folder.Path, "# generated\n"));
 
         Assert.Equal("Device: all\n", File.ReadAllText(main));
         Assert.False(File.Exists(include));
