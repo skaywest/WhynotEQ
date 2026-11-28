@@ -35,6 +35,10 @@ The first prototype targets shared-mode PCM. Exclusive mode, raw/bitstream forma
 - If the engine cannot render to the selected physical endpoint, show a clear error and provide a recovery action. Do not claim sound is processed when it is not.
 - Do not automatically switch the user's default playback device without explicit opt-in. Save the previous default and restore it on uninstall if the user confirms.
 
+## Reference implementation and licensing
+
+The FxSound repositories are architectural references only. The FxSound driver repository declares AGPL-3.0 and also includes a Microsoft Limited Public License file. Do not copy or adapt its source into WhynotEQ until the exact license obligations and compatibility with WhynotEQ distribution have been reviewed. The initial implementation should be independently authored against the Windows WDK and documented Windows audio interfaces.
+
 ## Driver and installation constraints
 
 The virtual endpoint requires a WDK-based driver package and a properly signed driver for normal end-user installation. Test-signing mode is for development only and is not an end-user installer solution.
