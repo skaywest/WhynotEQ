@@ -729,6 +729,9 @@ public partial class MainWindow : Window
 
     private void ApplyConfiguration(bool bypass)
     {
+        SetError("The current build is a legacy prototype. Applying and bypassing Equalizer APO settings are disabled while WhynotEQ is being migrated to its own Windows audio engine.");
+        return;
+
         try
         {
             string directory = ConfigPathBox.Text.Trim().Trim('"');
