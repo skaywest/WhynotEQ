@@ -578,7 +578,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void ValidateCustomPreset(CustomPreset preset)
+    internal static void ValidateCustomPreset(CustomPreset preset)
     {
         if (string.IsNullOrWhiteSpace(preset.Name) || preset.Name.Trim().Length > 48 ||
             preset.Name.Any(char.IsControl))
@@ -986,7 +986,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed class ParametricFilter
+    internal sealed class ParametricFilter
     {
         public ParametricFilter() { }
 
@@ -996,7 +996,7 @@ public partial class MainWindow : Window
         public double Q { get; set; } = 1;
     }
 
-    private sealed class CustomPreset
+    internal sealed class CustomPreset
     {
         public CustomPreset() { }
 
