@@ -75,6 +75,24 @@ public sealed class ConfigFileManagerTests
         Assert.False(File.Exists(include));
     }
 
+    [Fact]
+    public void FailedOriginalIncludeBackupLeavesBothActiveFilesUntouched()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        const string originalMain = "Device: all\\n";
+        const string originalInclude = "# user-owned include\\n";
+        File.WriteAllText(main, originalMain);
+        File.WriteAllText(include, originalInclude);
+        Directory.CreateDirectory(include + ".whynoteq-original-backup");
+
+        Assert.ThrowsAny<Exception>(() => ConfigFileManager.Apply(folder.Path, "# generated\\n"));
+
+        Assert.Equal(originalMain, File.ReadAllText(main));
+        Assert.Equal(originalInclude, File.ReadAllText(include));
+    }
+
     private static int CountIncludeLines(string text) =>
         text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Count(line => line.Trim().Equals("Include: WhynotEQ.txt", StringComparison.OrdinalIgnoreCase));
