@@ -77,7 +77,7 @@ internal static class ConfigFileManager
             {
                 byte[] updatedMainBytes = AppendIncludePreservingEncoding(previousMainBytes);
                 File.WriteAllBytes(mainTempPath, updatedMainBytes);
-                File.Move(mainTempPath, mainConfig, overwrite: true);
+                ReplaceMainConfigIfUnchanged(mainConfig, mainTempPath, previousMainBytes);
             }
 
             return mainText;
@@ -121,6 +121,17 @@ internal static class ConfigFileManager
             if (!preserveRollbackFile)
                 TryDelete(rollbackPath);
         }
+    }
+
+    // Avoid overwriting edits made to config.txt while WhynotEQ was preparing its update.
+    // This narrows the race window; it cannot prevent a write between the comparison and move.
+    internal static void ReplaceMainConfigIfUnchanged(string mainConfig, string tempPath, byte[] expectedOriginalBytes)
+    {
+        byte[] currentBytes = File.ReadAllBytes(mainConfig);
+        if (!currentBytes.AsSpan().SequenceEqual(expectedOriginalBytes))
+            throw new IOException("config.txt changed while WhynotEQ was preparing the update. No detected external changes were overwritten. Review the file and click Apply again.");
+
+        File.Move(tempPath, mainConfig, overwrite: true);
     }
 
     // Appends only ASCII-compatible directives while retaining every original byte,
