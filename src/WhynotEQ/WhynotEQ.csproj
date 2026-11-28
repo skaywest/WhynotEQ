@@ -12,6 +12,8 @@
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <InternalsVisibleTo Include="WhynotEQ.Tests" />
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WhynotEQ.Tests" />
+  </ItemGroup>
 </Project>
