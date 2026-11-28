@@ -2,34 +2,59 @@
 
 A lightweight, portable Windows system equalizer with a custom blue interface.
 
-## Project status
+## Current status
 
-Early development. The first milestone is a portable Windows x64 desktop app that edits a dedicated Equalizer APO include file. It does not install a virtual audio device, inject into games, install services, or create background tasks.
+**Early prototype (v0.1 development).** The initial WPF interface and Equalizer APO configuration writer are on the `dev` branch. The first CI build will validate compilation and produce a portable Windows x64 ZIP.
 
 ## Audio architecture
 
-WhynotEQ uses Equalizer APO as the system audio processing layer. Equalizer APO must be installed separately and enabled for the intended playback device using its Configurator. WhynotEQ manages only its own `WhynotEQ.txt` configuration include; it must preserve existing Equalizer APO configuration.
+WhynotEQ uses **Equalizer APO** as its system audio processing layer. Equalizer APO is installed separately and must be enabled for the intended playback device using its Configurator. WhynotEQ does not create a virtual output device.
 
-No zero-latency guarantee is made. Actual latency and stability must be measured on the target PC.
+The app writes a dedicated `WhynotEQ.txt` include file and adds an `Include: WhynotEQ.txt` line to Equalizer APO's `config.txt`. It creates a timestamped backup of `config.txt` before making that change and does not replace the user's existing filter configuration.
+
+## Features in the prototype
+
+- 10-band graphic EQ (31 Hz to 16 kHz).
+- Preamp control.
+- Apply and bypass controls.
+- Remembers the selected APO config folder and EQ values in `WhynotEQ.settings.json` beside the executable.
+- No virtual audio endpoint, custom kernel driver, game injection, overlay, input hook, Windows service, or scheduled task.
+
+## Requirements
+
+- Windows 10/11 x64.
+- .NET 8 is included in the self-contained publish.
+- Equalizer APO installed separately for system-wide audio processing.
 
 ## Build
 
-Requirements: Windows 10/11 x64 and .NET 8 SDK.
+Install the .NET 8 SDK on Windows, then run:
 
 ```powershell
-dotnet publish .\src\WhynotEQ\WhynotEQ.csproj -c Release -r win-x64 --self-contained true
+dotnet publish .\src\WhynotEQ\WhynotEQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
 ```
 
-The publish output is a self-contained Windows x64 application.
+GitHub Actions builds the same Windows x64 portable package on pushes to `main` and `dev`.
 
-## Safety principles
+## First use
 
-- No game process access, injection, overlays, or input hooks.
-- No virtual audio endpoint or custom kernel driver.
-- No service, scheduled task, or automatic background startup.
-- Never replace the user's complete Equalizer APO configuration.
-- Back up the main APO config before adding the WhynotEQ include.
-- The user remains in control of device activation and removal.
+1. Install Equalizer APO from its official project source.
+2. Open Equalizer APO Configurator and enable it for the actual playback device (for example, the Realtek headphones output).
+3. Restart Windows if the Configurator requests it.
+4. Extract and run WhynotEQ from a folder where the current Windows user can write its settings file.
+5. Select the Equalizer APO config folder containing `config.txt`.
+6. Click **Apply settings**. If Windows denies writing under Program Files, close the app and run it as administrator only for the apply operation.
+7. Keep the generated backup file. Do not manually remove Equalizer APO's other configuration entries.
+
+## Latency and compatibility
+
+WhynotEQ adds no virtual-device routing layer. Equalizer APO applies processing in the Windows audio path, but actual end-to-end latency depends on the device, driver, Windows audio mode, and buffer settings. **No zero-latency or universal anti-cheat compatibility guarantee is made.** WhynotEQ does not interact with game processes or anti-cheat processes.
+
+## Safety and removal
+
+- To bypass WhynotEQ, use the **Bypass** button; this leaves the Equalizer APO include in place but writes no active WhynotEQ filters.
+- To fully detach it, remove only the `Include: WhynotEQ.txt` line added by WhynotEQ from Equalizer APO's `config.txt`, then delete `WhynotEQ.txt`.
+- The timestamped `config.txt.whynoteq-backup-*` file is a recovery copy. Restore it only if you understand that it will roll back any later edits made to `config.txt`.
 
 ## License
 
