@@ -78,6 +78,32 @@ public sealed class ConfigFileManagerTests
     }
 
     [Fact]
+    public void FailedAutomaticRollbackReportsRecoveryBackupAndPreservesIt()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string include = Path.Combine(folder.Path, "WhynotEQ.txt");
+        const string originalInclude = "# existing user settings\\n";
+        File.WriteAllText(main, "Device: all\\n");
+        File.WriteAllText(include, originalInclude);
+
+        // Force the main-config update to fail after the include was replaced,
+        // then make the rollback staging path unusable as a second failure.
+        Directory.CreateDirectory(main + ".whynoteq.tmp");
+        Directory.CreateDirectory(include + ".whynoteq.rollback");
+
+        IOException error = Assert.Throws<IOException>(
+            () => ConfigFileManager.Apply(folder.Path, "# generated settings\\n"));
+
+        Assert.Contains("automatic rollback also failed", error.Message);
+        Assert.Contains("WhynotEQ.txt.whynoteq-original-backup", error.Message);
+        Assert.IsType<AggregateException>(error.InnerException);
+        Assert.Equal(originalInclude,
+            File.ReadAllText(include + ".whynoteq-original-backup"));
+        Assert.Equal("# generated settings\\n", File.ReadAllText(include));
+    }
+
+    [Fact]
     public void FailedOriginalIncludeBackupLeavesBothActiveFilesUntouched()
     {
         using var folder = new TemporaryDirectory();
