@@ -707,51 +707,12 @@ public partial class MainWindow : Window
             if (!Directory.Exists(directory))
                 throw new DirectoryNotFoundException("The selected Equalizer APO config folder does not exist.");
 
-            string mainConfig = Path.Combine(directory, "config.txt");
-            if (!File.Exists(mainConfig))
-                throw new FileNotFoundException("config.txt was not found. Install Equalizer APO and enable it for your playback device with its Configurator first.", mainConfig);
-
-            string includePath = Path.Combine(directory, "WhynotEQ.txt");
-            string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
-            const string includeLine = "Include: WhynotEQ.txt";
-
-            // Keep one untouched recovery copy of whatever was present before WhynotEQ
-            // first takes ownership of this include filename. Never overwrite that copy.
-            if (File.Exists(includePath))
-            {
-                string includeBackupPath = includePath + ".whynoteq-original-backup";
-                if (!File.Exists(includeBackupPath))
-                    File.Copy(includePath, includeBackupPath, overwrite: false);
-            }
-
-            // Validate PEQ values before touching any configuration files.
+            // Validate PEQ values before the file manager touches any configuration files.
             if (!bypass)
                 ReadParametricControls();
 
-            // Write our dedicated include first. If this fails, the user's main config is untouched.
             string generated = BuildEqualizerConfig(_preamp, _gains, _parametricFilters, bypass);
-            string includeTempPath = includePath + ".tmp";
-            File.WriteAllText(includeTempPath, generated, new UTF8Encoding(false));
-            File.Move(includeTempPath, includePath, overwrite: true);
-
-            bool includeAlreadyPresent = HasIncludeDirective(mainText, includeLine);
-
-            if (!includeAlreadyPresent)
-            {
-                string backupPath = mainConfig + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
-                File.Copy(mainConfig, backupPath, overwrite: false);
-
-                string separator = mainText.Length == 0 || mainText.EndsWith('\n')
-                    ? string.Empty
-                    : Environment.NewLine;
-                string updatedMainConfig = mainText + separator + Environment.NewLine
-                    + "# Added by WhynotEQ" + Environment.NewLine
-                    + includeLine + Environment.NewLine;
-
-                string mainTempPath = mainConfig + ".whynoteq.tmp";
-                File.WriteAllText(mainTempPath, updatedMainConfig, new UTF8Encoding(false));
-                File.Move(mainTempPath, mainConfig, overwrite: true);
-            }
+            string mainText = ConfigFileManager.Apply(directory, generated);
 
             _bypassed = bypass;
             UpdateModeLabel();
