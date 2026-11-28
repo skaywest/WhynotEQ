@@ -385,7 +385,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    CustomPreset? preset = ReadPresetFile(path);
                     if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name))
                         presets.Add((preset.Name.Trim(), path));
                 }
@@ -435,7 +435,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    CustomPreset? existing = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    CustomPreset? existing = ReadPresetFile(path);
                     if (string.Equals(existing?.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase))
                     {
                         existingPath = path;
@@ -494,7 +494,7 @@ public partial class MainWindow : Window
             if (SavedPresetCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string path || !File.Exists(path))
                 throw new InvalidOperationException("Select a saved preset first.");
 
-            CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+            CustomPreset? preset = ReadPresetFile(path);
             if (preset is null)
                 throw new InvalidOperationException("This preset file is invalid or incomplete.");
 
@@ -538,6 +538,17 @@ public partial class MainWindow : Window
         }
     }
 
+    internal const int MaxPresetFileSizeBytes = 1024 * 1024;
+
+    internal static CustomPreset? ReadPresetFile(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > MaxPresetFileSizeBytes)
+            throw new InvalidDataException($"Preset files cannot exceed {MaxPresetFileSizeBytes / 1024} KiB.");
+
+        return JsonSerializer.Deserialize<CustomPreset>(stream);
+    }
+
     internal static void ValidateCustomPreset(CustomPreset preset)
     {
         if (string.IsNullOrWhiteSpace(preset.Name) || preset.Name.Trim().Length > 48 ||
@@ -575,7 +586,7 @@ public partial class MainWindow : Window
             if (dialog.ShowDialog() != true)
                 return;
 
-            CustomPreset? preset = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(dialog.FileName));
+            CustomPreset? preset = ReadPresetFile(dialog.FileName);
             if (preset is null)
                 throw new InvalidOperationException("The selected file is not a valid WhynotEQ preset.");
             ValidateCustomPreset(preset);
@@ -587,7 +598,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    CustomPreset? existing = JsonSerializer.Deserialize<CustomPreset>(File.ReadAllText(path));
+                    CustomPreset? existing = ReadPresetFile(path);
                     if (string.Equals(existing?.Name?.Trim(), preset.Name, StringComparison.OrdinalIgnoreCase))
                     {
                         existingPath = path;
