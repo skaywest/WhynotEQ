@@ -64,6 +64,8 @@ internal static class ConfigFileManager
         string includeTempPath = includePath + ".whynoteq.tmp";
         string mainTempPath = mainConfig + ".whynoteq.tmp";
         bool includeReplaced = false;
+        bool preserveRollbackFile = false;
+        string rollbackPath = includePath + ".whynoteq.rollback";
 
         try
         {
@@ -80,28 +82,44 @@ internal static class ConfigFileManager
 
             return mainText;
         }
-        catch
+        catch (Exception applyException)
         {
             // If the second file operation fails, restore the include exactly as it was
             // before this attempt so a failed Apply cannot leave a half-updated setup.
             if (includeReplaced)
             {
-                if (previousInclude is null)
-                    File.Delete(includePath);
-                else
+                try
                 {
-                    string rollbackPath = includePath + ".whynoteq.rollback";
-                    File.WriteAllBytes(rollbackPath, previousInclude);
-                    File.Move(rollbackPath, includePath, overwrite: true);
+                    if (previousInclude is null)
+                        File.Delete(includePath);
+                    else
+                    {
+                        File.WriteAllBytes(rollbackPath, previousInclude);
+                        File.Move(rollbackPath, includePath, overwrite: true);
+                    }
+                }
+                catch (Exception rollbackException)
+                {
+                    // Keep any completed rollback staging file for manual recovery.
+                    // The timestamped/original backups created above remain untouched.
+                    preserveRollbackFile = true;
+                    string recovery = previousInclude is null
+                        ? $"WhynotEQ.txt may need to be removed manually. The original-state marker is '{originalIncludeBackup}'."
+                        : $"Restore the previous contents from '{originalIncludeBackup}' or a timestamped '{Path.GetFileName(includePath)}.whynoteq-backup-*' copy.";
+                    throw new IOException(
+                        $"WhynotEQ could not apply the configuration, and automatic rollback also failed. {recovery}",
+                        new AggregateException(applyException, rollbackException));
                 }
             }
+
             throw;
         }
         finally
         {
             TryDelete(includeTempPath);
             TryDelete(mainTempPath);
-            TryDelete(includePath + ".whynoteq.rollback");
+            if (!preserveRollbackFile)
+                TryDelete(rollbackPath);
         }
     }
 
