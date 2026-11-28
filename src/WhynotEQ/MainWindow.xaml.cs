@@ -371,7 +371,7 @@ public partial class MainWindow : Window
         string? channelScope = null;
         string? stageScope = null;
 
-        foreach (string rawLine in configText.Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string rawLine in configText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             string line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith('#'))
