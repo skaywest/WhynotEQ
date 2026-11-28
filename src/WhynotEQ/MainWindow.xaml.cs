@@ -145,6 +145,14 @@ public partial class MainWindow : Window
             string mainText = File.ReadAllText(mainConfig, Encoding.UTF8);
             const string includeLine = "Include: WhynotEQ.txt";
 
+            // Preserve any existing file with this name before WhynotEQ replaces it.
+            // This also protects a pre-existing include that happens to use our filename.
+            if (File.Exists(includePath))
+            {
+                string includeBackupPath = includePath + $".whynoteq-backup-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
+                File.Copy(includePath, includeBackupPath, overwrite: false);
+            }
+
             // Write our dedicated include first. If this fails, the user's main config is untouched.
             string generated = BuildEqualizerConfig(bypass);
             string includeTempPath = includePath + ".tmp";
@@ -219,7 +227,7 @@ public partial class MainWindow : Window
 
     private void UpdateModeLabel()
     {
-        ModeText.Text = _bypassed ? "BYPASS ON" : "PROCESSING READY";
+        ModeText.Text = _bypassed ? "BYPASS ON" : "APP READY";
         ModeDot.Fill = _bypassed ? Brushes.Gray : (Brush)FindResource("AccentBrush");
         BypassButton.Content = _bypassed ? "Enable EQ" : "Bypass";
     }
