@@ -7,6 +7,20 @@ namespace WhynotEQ.Tests;
 public sealed class PresetValidationTests
 {
     [Fact]
+    public void RejectsPresetFilesLargerThanOneMiBBeforeDeserializing()
+    {
+        using var folder = new TemporaryDirectory();
+        string path = Path.Combine(folder.Path, "oversized.json");
+        using (var stream = File.Create(path))
+            stream.SetLength(MainWindow.MaxPresetFileSizeBytes + 1);
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => MainWindow.ReadPresetFile(path));
+
+        Assert.Contains("cannot exceed 1024 KiB", error.Message);
+    }
+
+    [Fact]
     public void AcceptsACompleteValidPreset()
     {
         MainWindow.ValidateCustomPreset(CreateValidPreset());
