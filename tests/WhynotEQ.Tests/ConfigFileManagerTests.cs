@@ -6,6 +6,25 @@ namespace WhynotEQ.Tests;
 public sealed class ConfigFileManagerTests
 {
     [Fact]
+    public void ReplaceMainConfigIfUnchangedRefusesToOverwriteConcurrentEdit()
+    {
+        using var folder = new TemporaryDirectory();
+        string main = Path.Combine(folder.Path, "config.txt");
+        string temp = Path.Combine(folder.Path, "config.txt.whynoteq.tmp");
+        byte[] original = Encoding.UTF8.GetBytes("Device: all\\n");
+        byte[] externalEdit = Encoding.UTF8.GetBytes("Device: Headphones\\n# edited while applying\\n");
+        File.WriteAllBytes(main, externalEdit);
+        File.WriteAllText(temp, "replacement");
+
+        IOException error = Assert.Throws<IOException>(
+            () => ConfigFileManager.ReplaceMainConfigIfUnchanged(main, temp, original));
+
+        Assert.Contains("config.txt changed while WhynotEQ", error.Message);
+        Assert.Equal(externalEdit, File.ReadAllBytes(main));
+        Assert.True(File.Exists(temp));
+    }
+
+    [Fact]
     public void ApplyPreservesMainConfigBackupAndOriginalIncludeBackup()
     {
         using var folder = new TemporaryDirectory();
